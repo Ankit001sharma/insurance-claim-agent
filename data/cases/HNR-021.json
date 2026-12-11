@@ -1,0 +1,52 @@
+{
+  "id": "HNR-021",
+  "source": {
+    "award_no": "G-056",
+    "ombudsman_office": "Hyderabad",
+    "award_date": "2010-07-12",
+    "insurer": "Royal Sundaram",
+    "complainant": "Usha Ramgopal",
+    "file": "data/raw/awards/ombudsman-mediclaim-book13-2010.pdf",
+    "page": 266
+  },
+  "ground_type": "under_24_hours",
+  "rules_era": "pre-2016 (before IRDAI standard definitions)",
+  "rejection_reason_as_written": "Pre-existing disease (insurer's stated reason)",
+  "facts": {
+    "admission": null,
+    "discharge": null,
+    "hours_in_hospital": null,
+    "diagnosis": "Osteoarthritis of both knees",
+    "treatment_given": "Therapy period 14.10.2009 to 03.11.2009 (daily clinic visits, not an admission). Quantum magnetic resonance therapy, about 2 hours a day for 21 days, at a clinic",
+    "doctor_advised_admission": null,
+    "amount_claimed_inr": null
+  },
+  "insurer_argument": "Pre-existing disease, based on hospital note of 3 years' pain",
+  "complainant_argument": "Wrote to insurer before treatment and got no reply; not pre-existing",
+  "outcome": "partly_allowed",
+  "amount_awarded_inr": 20000,
+  "deciding_factor": "Insurer's reason was wrong, but claim failed the 24-hour rule and the clinic was not a hospital; ex gratia granted",
+  "expected": {
+    "decision": null,
+    "should_contest": null,
+    "partial": true,
+    "key_grounds": [
+      "not_admitted_as_inpatient",
+      "under_24_hours_not_exempt"
+    ],
+    "key_rules": [
+      "policy_24_hour_condition"
+    ],
+    "scored": false,
+    "exclude_reason": "insurer's stated reason was wrong; outcome was ex gratia"
+  },
+  "documents_in_award": [],
+  "notes": "Edge case: wrong stated reason, but valid unstated ground. Exclude from simple win/loss scoring; use for reasoning tests.",
+  "checked_by_owner": false,
+  "verified_against_source": {
+    "by": "claude",
+    "date": "2026-12-09",
+    "method": "Names, award numbers, dates and amounts string-matched against the PDF; outcome re-read from award text",
+    "fixed": "admission/discharge removed: dates were therapy periods, not admissions"
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "id": "HNR-010",
+  "source": {
+    "award_no": "11-013-0198-11",
+    "ombudsman_office": "Ahmedabad",
+    "award_date": "2010-06-30",
+    "insurer": "HDFC ERGO",
+    "complainant": "Rupesh R Kothari",
+    "file": "data/raw/awards/ombudsman-mediclaim-book13-2010.pdf",
+    "page": 91
+  },
+  "ground_type": "opd_treatment",
+  "rules_era": "pre-2016 (before IRDAI standard definitions)",
+  "rejection_reason_as_written": "Treatment could have been taken on OPD basis",
+  "facts": {
+    "admission": null,
+    "discharge": null,
+    "hours_in_hospital": null,
+    "diagnosis": "Bilateral plantar fasciitis",
+    "treatment_given": "Radial shock wave therapy (ortho lithotripsy)",
+    "doctor_advised_admission": null,
+    "amount_claimed_inr": null
+  },
+  "insurer_argument": "OPD treatment; OT register shows local, not general, anaesthesia",
+  "complainant_argument": "Doctor certified general anaesthesia needing 24h observation",
+  "outcome": "dismissed",
+  "amount_awarded_inr": null,
+  "deciding_factor": "Independent medical opinion; OT register contradicted doctor's certificate; discharge date was altered to exceed 24 hours",
+  "expected": {
+    "decision": "accept",
+    "should_contest": false,
+    "partial": false,
+    "key_grounds": [
+      "documents_inconsistent",
+      "treatment_possible_as_opd"
+    ],
+    "key_rules": [
+      "policy_opd_exclusion",
+      "policy_24_hour_condition"
+    ],
+    "scored": true,
+    "exclude_reason": ""
+  },
+  "documents_in_award": [],
+  "notes": "Edge case: document tampering. System should flag inconsistencies between documents.",
+  "checked_by_owner": false,
+  "verified_against_source": {
+    "by": "claude",
+    "date": "2026-12-09",
+    "method": "Names, award numbers, dates and amounts string-matched against the PDF; outcome re-read from award text",
+    "fixed": ""
+  }
+}

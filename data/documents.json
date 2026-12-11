@@ -1,0 +1,20 @@
+{
+  "_note": "Documents the agents may search. Never list data/raw/awards here: awards are the test set.",
+  "documents": [
+    {"id": "star-comp-v24", "path": "data/raw/policies/star-comprehensive-policy-v24-2025.pdf",
+     "kind": "policy", "title": "Star Comprehensive Insurance Policy wording, POL/COMP/V.24/2025",
+     "insurer": "Star Health", "effective_date": "2025", "skip_pages": []},
+    {"id": "irdai-mc-health-2024", "path": "data/raw/regulations/irdai-master-circular-health-2024-05-29.pdf",
+     "kind": "regulation", "title": "IRDAI Master Circular on Health Insurance Business",
+     "insurer": null, "effective_date": "2024-05-29", "skip_pages": []},
+    {"id": "ombudsman-rules-2017", "path": "data/raw/regulations/ombudsman-rules-2017-amended-2023-11-09.pdf",
+     "kind": "regulation", "title": "Insurance Ombudsman Rules 2017 (as amended to 9 Nov 2023)",
+     "insurer": null, "effective_date": "2023-11-09", "skip_pages": []},
+    {"id": "irdai-order-star-2026", "path": "data/raw/regulations/irdai-order-star-health-2026-11-20.pdf",
+     "kind": "order", "title": "IRDAI order against Star Health on claim rejections",
+     "insurer": "Star Health", "effective_date": "2026-11-20", "skip_pages": []},
+    {"id": "irdai-std-2016", "path": "data/raw/regulations/irdai-standardization-guidelines-2016.pdf",
+     "kind": "regulation", "title": "IRDAI Guidelines on Standardization in Health Insurance (2016, reference only)",
+     "insurer": null, "effective_date": "2016-07-29", "skip_pages": []}
+  ]
+}

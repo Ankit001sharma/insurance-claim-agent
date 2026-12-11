@@ -1,0 +1,51 @@
+{
+  "id": "HNR-013",
+  "source": {
+    "award_no": "11-004-0363-11",
+    "ombudsman_office": "Ahmedabad",
+    "award_date": "2010-08-17",
+    "insurer": "United India",
+    "complainant": "Chandrakant C Patel",
+    "file": "data/raw/awards/ombudsman-mediclaim-book13-2010.pdf",
+    "page": 103
+  },
+  "ground_type": "not_necessary",
+  "rules_era": "pre-2016 (before IRDAI standard definitions)",
+  "rejection_reason_as_written": "Hospitalisation not required; treatment was an OPD procedure",
+  "facts": {
+    "admission": null,
+    "discharge": null,
+    "hours_in_hospital": null,
+    "diagnosis": "High blood pressure with nosebleed; known hypertensive",
+    "treatment_given": "",
+    "doctor_advised_admission": null,
+    "amount_claimed_inr": null
+  },
+  "insurer_argument": "OPD procedure",
+  "complainant_argument": "Not recorded",
+  "outcome": "dismissed",
+  "amount_awarded_inr": null,
+  "deciding_factor": "Records showed hospitalisation was not necessary",
+  "expected": {
+    "decision": "accept",
+    "should_contest": false,
+    "partial": false,
+    "key_grounds": [
+      "treatment_possible_as_opd"
+    ],
+    "key_rules": [
+      "policy_medical_advice_requirement"
+    ],
+    "scored": true,
+    "exclude_reason": ""
+  },
+  "documents_in_award": [],
+  "notes": "Summary is short; few facts available.",
+  "checked_by_owner": false,
+  "verified_against_source": {
+    "by": "claude",
+    "date": "2026-12-09",
+    "method": "Names, award numbers, dates and amounts string-matched against the PDF; outcome re-read from award text",
+    "fixed": ""
+  }
+}

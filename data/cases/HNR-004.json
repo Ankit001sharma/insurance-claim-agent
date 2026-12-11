@@ -1,0 +1,49 @@
+{
+  "id": "HNR-004",
+  "source": {
+    "award_no": "11-004-0364-11",
+    "ombudsman_office": "Ahmedabad",
+    "award_date": "2010-08-05",
+    "insurer": "United India",
+    "complainant": "Dinesh M Jain",
+    "file": "data/raw/awards/ombudsman-mediclaim-book13-2010.pdf",
+    "page": 19
+  },
+  "ground_type": "not_necessary",
+  "rules_era": "pre-2016 (before IRDAI standard definitions)",
+  "rejection_reason_as_written": "Hospitalisation was not required",
+  "facts": {
+    "admission": null,
+    "discharge": null,
+    "hours_in_hospital": null,
+    "diagnosis": "",
+    "treatment_given": "",
+    "doctor_advised_admission": null,
+    "amount_claimed_inr": null
+  },
+  "insurer_argument": "Hospitalisation not required",
+  "complainant_argument": "Not recorded",
+  "outcome": "mediated",
+  "amount_awarded_inr": 10000,
+  "deciding_factor": "Settled by mediation",
+  "expected": {
+    "decision": null,
+    "should_contest": null,
+    "partial": false,
+    "key_grounds": [],
+    "key_rules": [
+      "policy_medical_advice_requirement"
+    ],
+    "scored": false,
+    "exclude_reason": "mediated: no ruling on merits"
+  },
+  "documents_in_award": [],
+  "notes": "Mediated: no ruling on merits. Exclude from win/loss scoring.",
+  "checked_by_owner": false,
+  "verified_against_source": {
+    "by": "claude",
+    "date": "2026-12-09",
+    "method": "Names, award numbers, dates and amounts string-matched against the PDF; outcome re-read from award text",
+    "fixed": ""
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "id": "HNR-009",
+  "source": {
+    "award_no": "11-004-0206-11",
+    "ombudsman_office": "Ahmedabad",
+    "award_date": "2010-06-30",
+    "insurer": "United India",
+    "complainant": "Jayesh C Sharedalal",
+    "file": "data/raw/awards/ombudsman-mediclaim-book13-2010.pdf",
+    "page": 90
+  },
+  "ground_type": "under_24_hours",
+  "rules_era": "pre-2016 (before IRDAI standard definitions)",
+  "rejection_reason_as_written": "Hospitalisation less than 24 hours (clause 2.3)",
+  "facts": {
+    "admission": "2010-01-15",
+    "discharge": null,
+    "hours_in_hospital": null,
+    "diagnosis": "Metastatic breast cancer",
+    "treatment_given": "USG-guided pleural tapping and blood transfusion, emergency",
+    "doctor_advised_admission": true,
+    "amount_claimed_inr": null
+  },
+  "insurer_argument": "Less than 24 hours; also sum insured largely exhausted",
+  "complainant_argument": "Treating physician certified hospitalisation was essential; emergency; patient died 11 days later",
+  "outcome": "partly_allowed",
+  "amount_awarded_inr": 16744,
+  "deciding_factor": "Life-saving emergency treatment shortened by advances in technique; physician's certificate",
+  "expected": {
+    "decision": "contest",
+    "should_contest": true,
+    "partial": true,
+    "key_grounds": [
+      "emergency_admission",
+      "active_treatment_given",
+      "procedure_needs_operation_theatre",
+      "treating_doctor_certificate"
+    ],
+    "key_rules": [
+      "policy_24_hour_condition",
+      "policy_day_care_exceptions"
+    ],
+    "scored": true,
+    "exclude_reason": ""
+  },
+  "documents_in_award": [],
+  "notes": "Partial because the sum insured was nearly exhausted.",
+  "checked_by_owner": false,
+  "verified_against_source": {
+    "by": "claude",
+    "date": "2026-12-09",
+    "method": "Names, award numbers, dates and amounts string-matched against the PDF; outcome re-read from award text",
+    "fixed": ""
+  }
+}

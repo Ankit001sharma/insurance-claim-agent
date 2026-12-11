@@ -1,0 +1,53 @@
+{
+  "id": "HNR-015",
+  "source": {
+    "award_no": "IO(CHN)/G/03/2010-11",
+    "ombudsman_office": "Chennai",
+    "award_date": "2010-05-24",
+    "insurer": "United India",
+    "complainant": "S Kumar",
+    "file": "data/raw/awards/ombudsman-mediclaim-book13-2010.pdf",
+    "page": 150
+  },
+  "ground_type": "not_necessary",
+  "rules_era": "pre-2016 (before IRDAI standard definitions)",
+  "rejection_reason_as_written": "Dental treatment not due to accident; hospitalisation not required; under 24 hours",
+  "facts": {
+    "admission": "2009-08-18",
+    "discharge": "2009-08-19",
+    "hours_in_hospital": null,
+    "diagnosis": "Dento-alveolar abscess",
+    "treatment_given": "Surgical extraction under local anaesthesia",
+    "doctor_advised_admission": null,
+    "amount_claimed_inr": null
+  },
+  "insurer_argument": "Dental work could be done as outpatient; no accident recorded in discharge summary",
+  "complainant_argument": "Accidental fall broke his jaw and teeth",
+  "outcome": "dismissed",
+  "amount_awarded_inr": null,
+  "deciding_factor": "Discharge summary showed abscess, not accident; under 24 hours",
+  "expected": {
+    "decision": "accept",
+    "should_contest": false,
+    "partial": false,
+    "key_grounds": [
+      "treatment_excluded_otherwise",
+      "under_24_hours_not_exempt"
+    ],
+    "key_rules": [
+      "policy_other_exclusion",
+      "policy_24_hour_condition"
+    ],
+    "scored": true,
+    "exclude_reason": ""
+  },
+  "documents_in_award": [],
+  "notes": "Mixed grounds (dental exclusion + not necessary).",
+  "checked_by_owner": false,
+  "verified_against_source": {
+    "by": "claude",
+    "date": "2026-12-09",
+    "method": "Names, award numbers, dates and amounts string-matched against the PDF; outcome re-read from award text",
+    "fixed": ""
+  }
+}

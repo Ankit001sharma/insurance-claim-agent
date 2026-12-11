@@ -1,0 +1,52 @@
+{
+  "id": "HNR-003",
+  "source": {
+    "award_no": "11-02-0254-11",
+    "ombudsman_office": "Ahmedabad",
+    "award_date": "2010-07-23",
+    "insurer": "New India",
+    "complainant": "Jigar J Shah",
+    "file": "data/raw/awards/ombudsman-mediclaim-book13-2010.pdf",
+    "page": 16
+  },
+  "ground_type": "under_24_hours",
+  "rules_era": "pre-2016 (before IRDAI standard definitions)",
+  "rejection_reason_as_written": "Repudiated under clause 2.3: minimum hospitalisation 24 hours",
+  "facts": {
+    "admission": "2008-06-27 09:00",
+    "discharge": "2008-06-28 10:00",
+    "hours_in_hospital": 25,
+    "diagnosis": "Abscess",
+    "treatment_given": "Surgery under spinal anaesthesia",
+    "doctor_advised_admission": null,
+    "amount_claimed_inr": null
+  },
+  "insurer_argument": "Stay under 24 hours",
+  "complainant_argument": "Operative note and discharge summary show admission 9 am to 10 am next day, over 24 hours",
+  "outcome": "allowed",
+  "amount_awarded_inr": null,
+  "deciding_factor": "Operative note and discharge summary showed surgery under spinal anaesthesia and a stay of over 24 hours (9 am to 10 am next day)",
+  "expected": {
+    "decision": "contest",
+    "should_contest": true,
+    "partial": false,
+    "key_grounds": [
+      "stay_met_24_hours",
+      "active_treatment_given"
+    ],
+    "key_rules": [
+      "policy_24_hour_condition"
+    ],
+    "scored": true,
+    "exclude_reason": ""
+  },
+  "documents_in_award": [],
+  "notes": "Source ends 'complaint fails to succeed' but its reasoning says the repudiation was not justified; owner decided (10 Dec 2026) this is a typo and the outcome is allowed.",
+  "checked_by_owner": true,
+  "verified_against_source": {
+    "by": "claude",
+    "date": "2026-12-09",
+    "method": "Names, award numbers, dates and amounts string-matched against the PDF; outcome re-read from award text",
+    "fixed": ""
+  }
+}

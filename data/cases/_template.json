@@ -1,0 +1,37 @@
+{
+  "id": "HNR-001",
+  "source": {
+    "award_no": "",
+    "ombudsman_office": "",
+    "award_date": "YYYY-MM-DD",
+    "insurer": "",
+    "file": "data/raw/awards/<file>.pdf",
+    "page": 0,
+    "complainant": ""
+  },
+  "ground_type": "under_24_hours | not_necessary | opd_treatment | evaluation_only",
+  "rules_era": "",
+  "rejection_reason_as_written": "",
+  "facts": {
+    "admission": "YYYY-MM-DD HH:MM or null",
+    "discharge": "YYYY-MM-DD HH:MM or null",
+    "hours_in_hospital": null,
+    "diagnosis": "",
+    "treatment_given": "",
+    "doctor_advised_admission": null,
+    "amount_claimed_inr": null
+  },
+  "insurer_argument": "",
+  "complainant_argument": "",
+  "outcome": "allowed | partly_allowed | dismissed | mediated | unclear",
+  "amount_awarded_inr": null,
+  "deciding_factor": "",
+  "expected": {
+    "should_contest": null,
+    "key_grounds": [],
+    "key_rules": []
+  },
+  "documents_in_award": [],
+  "notes": "",
+  "checked_by_owner": false
+}

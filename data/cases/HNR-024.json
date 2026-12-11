@@ -1,0 +1,53 @@
+{
+  "id": "HNR-024",
+  "source": {
+    "award_no": "IO/MUM/A/073/2010-2011",
+    "ombudsman_office": "Mumbai",
+    "award_date": "2010-06-09",
+    "insurer": "Oriental",
+    "complainant": "Devdatt N Redkar",
+    "file": "data/raw/awards/ombudsman-mediclaim-book13-2010.pdf",
+    "page": 294
+  },
+  "ground_type": "opd_treatment",
+  "rules_era": "pre-2016 (before IRDAI standard definitions)",
+  "rejection_reason_as_written": "Exclusion 4.13: unproven treatment (EECP)",
+  "facts": {
+    "admission": null,
+    "discharge": null,
+    "hours_in_hospital": null,
+    "diagnosis": "Ischaemic heart disease",
+    "treatment_given": "Treatment period 20.04.2009-22.06.2009 (one-hour outpatient sittings, not an admission). 45 one-hour sittings of EECP",
+    "doctor_advised_admission": null,
+    "amount_claimed_inr": 110515
+  },
+  "insurer_argument": "Unproven procedure",
+  "complainant_argument": "Recommended by doctor; US-FDA approved",
+  "outcome": "dismissed",
+  "amount_awarded_inr": null,
+  "deciding_factor": "EECP is outpatient and unproven in India; but other expenses (angiography, echo) to be examined",
+  "expected": {
+    "decision": "accept",
+    "should_contest": false,
+    "partial": false,
+    "key_grounds": [
+      "treatment_excluded_otherwise",
+      "not_admitted_as_inpatient"
+    ],
+    "key_rules": [
+      "policy_other_exclusion",
+      "policy_24_hour_condition"
+    ],
+    "scored": true,
+    "exclude_reason": ""
+  },
+  "documents_in_award": [],
+  "notes": "Main claim dismissed; insurer told to reconsider other admissible expenses. Source shows two dates at the end of the award (9 June 2010 and 9 August 2010); 9 June used.",
+  "checked_by_owner": false,
+  "verified_against_source": {
+    "by": "claude",
+    "date": "2026-12-09",
+    "method": "Names, award numbers, dates and amounts string-matched against the PDF; outcome re-read from award text",
+    "fixed": "admission/discharge removed: dates were therapy periods, not admissions"
+  }
+}

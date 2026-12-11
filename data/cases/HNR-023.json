@@ -1,0 +1,53 @@
+{
+  "id": "HNR-023",
+  "source": {
+    "award_no": "G-075",
+    "ombudsman_office": "Hyderabad",
+    "award_date": "2010-08-02",
+    "insurer": "Royal Sundaram",
+    "complainant": "M Chandrakanta Rao",
+    "file": "data/raw/awards/ombudsman-mediclaim-book13-2010.pdf",
+    "page": 273
+  },
+  "ground_type": "under_24_hours",
+  "rules_era": "pre-2016 (before IRDAI standard definitions)",
+  "rejection_reason_as_written": "QMR therapy taken as day care; policy requires 24 hours hospitalisation",
+  "facts": {
+    "admission": null,
+    "discharge": null,
+    "hours_in_hospital": null,
+    "diagnosis": "Osteoarthritis of knees; back pain",
+    "treatment_given": "Therapy periods 11.01.2010-31.01.2010 and 03.02.2010-23.02.2010 (daily clinic visits, not an admission). QMR therapy, 3 hours a day, two 21-day rounds",
+    "doctor_advised_admission": null,
+    "amount_claimed_inr": null
+  },
+  "insurer_argument": "Not an in-patient; QMR not among listed day-care exceptions",
+  "complainant_argument": "Relied on an earlier Kolkata Ombudsman award",
+  "outcome": "dismissed",
+  "amount_awarded_inr": null,
+  "deciding_factor": "Policy requires 24-hour in-patient stay and QMR is not a listed exception",
+  "expected": {
+    "decision": "accept",
+    "should_contest": false,
+    "partial": false,
+    "key_grounds": [
+      "not_admitted_as_inpatient",
+      "under_24_hours_not_exempt"
+    ],
+    "key_rules": [
+      "policy_24_hour_condition",
+      "policy_day_care_exceptions"
+    ],
+    "scored": true,
+    "exclude_reason": ""
+  },
+  "documents_in_award": [],
+  "notes": "",
+  "checked_by_owner": false,
+  "verified_against_source": {
+    "by": "claude",
+    "date": "2026-12-09",
+    "method": "Names, award numbers, dates and amounts string-matched against the PDF; outcome re-read from award text",
+    "fixed": "admission/discharge removed: dates were therapy periods, not admissions"
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "id": "HNR-016",
+  "source": {
+    "award_no": "IO(CHN)/G/026/2010-11",
+    "ombudsman_office": "Chennai",
+    "award_date": "2010-07-26",
+    "insurer": "National",
+    "complainant": "M Moosa",
+    "file": "data/raw/awards/ombudsman-mediclaim-book13-2010.pdf",
+    "page": 161
+  },
+  "ground_type": "evaluation_only",
+  "rules_era": "pre-2016 (before IRDAI standard definitions)",
+  "rejection_reason_as_written": "Exclusion 4.10: evaluation/diagnosis without active line of treatment",
+  "facts": {
+    "admission": "2008-11-14",
+    "discharge": "2008-11-20",
+    "hours_in_hospital": null,
+    "diagnosis": "Giddiness; benign positional vertigo",
+    "treatment_given": "Tests and specialist referrals; oral tablets",
+    "doctor_advised_admission": true,
+    "amount_claimed_inr": null
+  },
+  "insurer_argument": "No active treatment; admission was for evaluation",
+  "complainant_argument": "Doctor advised observation; all tests normal",
+  "outcome": "dismissed",
+  "amount_awarded_inr": null,
+  "deciding_factor": "Discharge summary and cashless request show admission was for evaluation only",
+  "expected": {
+    "decision": "accept",
+    "should_contest": false,
+    "partial": false,
+    "key_grounds": [
+      "evaluation_only_no_active_treatment"
+    ],
+    "key_rules": [
+      "policy_diagnostic_exclusion"
+    ],
+    "scored": true,
+    "exclude_reason": ""
+  },
+  "documents_in_award": [],
+  "notes": "",
+  "checked_by_owner": false,
+  "verified_against_source": {
+    "by": "claude",
+    "date": "2026-12-09",
+    "method": "Names, award numbers, dates and amounts string-matched against the PDF; outcome re-read from award text",
+    "fixed": ""
+  }
+}

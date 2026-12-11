@@ -1,0 +1,54 @@
+{
+  "id": "HNR-006",
+  "source": {
+    "award_no": "11-005-0332-11",
+    "ombudsman_office": "Ahmedabad",
+    "award_date": "2010-08-09",
+    "insurer": "Oriental",
+    "complainant": "Surendrakumar Raval",
+    "file": "data/raw/awards/ombudsman-mediclaim-book13-2010.pdf",
+    "page": 67
+  },
+  "ground_type": "opd_treatment",
+  "rules_era": "pre-2016 (before IRDAI standard definitions)",
+  "rejection_reason_as_written": "Treatment was OPD, so not payable (insurer's internal circular)",
+  "facts": {
+    "admission": null,
+    "discharge": null,
+    "hours_in_hospital": null,
+    "diagnosis": "Wet ARMD (sub-retinal neovascular membrane)",
+    "treatment_given": "Intravitreal Avastin injection in operation theatre under local anaesthesia",
+    "doctor_advised_admission": true,
+    "amount_claimed_inr": null
+  },
+  "insurer_argument": "OPD treatment per internal circular (not produced)",
+  "complainant_argument": "Surgical eye process in OT on surgeon's advice; doctor certified not an OPD procedure",
+  "outcome": "allowed",
+  "amount_awarded_inr": null,
+  "deciding_factor": "Doctor's certificate; insurer never told the policyholder about its internal circular (breach of utmost good faith)",
+  "expected": {
+    "decision": "contest",
+    "should_contest": true,
+    "partial": false,
+    "key_grounds": [
+      "procedure_needs_operation_theatre",
+      "treating_doctor_certificate",
+      "insurer_rule_not_disclosed"
+    ],
+    "key_rules": [
+      "policy_opd_exclusion",
+      "principle_utmost_good_faith"
+    ],
+    "scored": true,
+    "exclude_reason": ""
+  },
+  "documents_in_award": [],
+  "notes": "",
+  "checked_by_owner": false,
+  "verified_against_source": {
+    "by": "claude",
+    "date": "2026-12-09",
+    "method": "Names, award numbers, dates and amounts string-matched against the PDF; outcome re-read from award text",
+    "fixed": ""
+  }
+}

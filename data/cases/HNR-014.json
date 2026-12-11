@@ -1,0 +1,53 @@
+{
+  "id": "HNR-014",
+  "source": {
+    "award_no": "BPL/GI/10-11/002",
+    "ombudsman_office": "Bhopal",
+    "award_date": "2010-04-06",
+    "insurer": "National",
+    "complainant": "Shriniwas Toshniwal",
+    "file": "data/raw/awards/ombudsman-mediclaim-book13-2010.pdf",
+    "page": 129
+  },
+  "ground_type": "evaluation_only",
+  "rules_era": "pre-2016 (before IRDAI standard definitions)",
+  "rejection_reason_as_written": "Exclusions 4.10, 4.22, 4.27: no active treatment; stay for nursing care only",
+  "facts": {
+    "admission": "2008-06-19",
+    "discharge": "2008-10-06",
+    "hours_in_hospital": null,
+    "diagnosis": "Fracture right tibia/fibula, paralysis, hypertension, depression",
+    "treatment_given": "Plaster of Paris, then monitoring and physiotherapy for over 3 months",
+    "doctor_advised_admission": null,
+    "amount_claimed_inr": 69831
+  },
+  "insurer_argument": "Plaster is an OPD procedure; 3-month stay was nursing care, not active treatment (panel doctor's opinion)",
+  "complainant_argument": "Long-standing policy; illnesses not pre-existing",
+  "outcome": "partly_allowed",
+  "amount_awarded_inr": 7500,
+  "deciding_factor": "Fracture treatment payable; long stay for nursing care excluded",
+  "expected": {
+    "decision": "contest",
+    "should_contest": true,
+    "partial": true,
+    "key_grounds": [
+      "partly_admissible_expenses",
+      "nursing_care_only"
+    ],
+    "key_rules": [
+      "policy_diagnostic_exclusion",
+      "policy_other_exclusion"
+    ],
+    "scored": true,
+    "exclude_reason": ""
+  },
+  "documents_in_award": [],
+  "notes": "Partial: only fracture treatment paid. Tests whether the system separates admissible from inadmissible parts.",
+  "checked_by_owner": false,
+  "verified_against_source": {
+    "by": "claude",
+    "date": "2026-12-09",
+    "method": "Names, award numbers, dates and amounts string-matched against the PDF; outcome re-read from award text",
+    "fixed": ""
+  }
+}

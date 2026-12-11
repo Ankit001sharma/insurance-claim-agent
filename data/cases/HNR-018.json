@@ -1,0 +1,52 @@
+{
+  "id": "HNR-018",
+  "source": {
+    "award_no": "GI/118/UII/09",
+    "ombudsman_office": "Delhi",
+    "award_date": "2010-07-02",
+    "insurer": "United India",
+    "complainant": "Dr V K Purang",
+    "file": "data/raw/awards/ombudsman-mediclaim-book13-2010.pdf",
+    "page": 172
+  },
+  "ground_type": "evaluation_only",
+  "rules_era": "pre-2016 (before IRDAI standard definitions)",
+  "rejection_reason_as_written": "Hospitalisation primarily for investigation; no active treatment",
+  "facts": {
+    "admission": "2007-08-23",
+    "discharge": "2007-08-27",
+    "hours_in_hospital": null,
+    "diagnosis": "Acute low backache (lumbago)",
+    "treatment_given": "Investigated and treated by orthopaedic surgeon",
+    "doctor_advised_admission": null,
+    "amount_claimed_inr": null
+  },
+  "insurer_argument": "Admitted for investigation only; no medicine bills",
+  "complainant_argument": "Investigations were part of treatment; used sample medicines as he is an orthopaedic surgeon",
+  "outcome": "allowed",
+  "amount_awarded_inr": 22040,
+  "deciding_factor": "Admitted for treatment; investigations were part and parcel of treatment",
+  "expected": {
+    "decision": "contest",
+    "should_contest": true,
+    "partial": false,
+    "key_grounds": [
+      "investigations_part_of_treatment",
+      "active_treatment_given"
+    ],
+    "key_rules": [
+      "policy_diagnostic_exclusion"
+    ],
+    "scored": true,
+    "exclude_reason": ""
+  },
+  "documents_in_award": [],
+  "notes": "",
+  "checked_by_owner": false,
+  "verified_against_source": {
+    "by": "claude",
+    "date": "2026-12-09",
+    "method": "Names, award numbers, dates and amounts string-matched against the PDF; outcome re-read from award text",
+    "fixed": ""
+  }
+}

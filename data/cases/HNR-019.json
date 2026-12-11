@@ -1,0 +1,52 @@
+{
+  "id": "HNR-019",
+  "source": {
+    "award_no": "GI/130/OIC/09",
+    "ombudsman_office": "Delhi",
+    "award_date": "2010-07-02",
+    "insurer": "Oriental",
+    "complainant": "Anil Kumar Aggarwal",
+    "file": "data/raw/awards/ombudsman-mediclaim-book13-2010.pdf",
+    "page": 175
+  },
+  "ground_type": "not_necessary",
+  "rules_era": "pre-2016 (before IRDAI standard definitions)",
+  "rejection_reason_as_written": "Treatment could be taken on OPD basis; admission for investigation only",
+  "facts": {
+    "admission": "2008-01-16",
+    "discharge": null,
+    "hours_in_hospital": null,
+    "diagnosis": "Headache, one episode of loss of consciousness, nausea, limb stiffness; no final diagnosis",
+    "treatment_given": "Investigations",
+    "doctor_advised_admission": true,
+    "amount_claimed_inr": null
+  },
+  "insurer_argument": "No need for hospitalisation; no abnormality found",
+  "complainant_argument": "Emergency; doctor advised admission",
+  "outcome": "allowed",
+  "amount_awarded_inr": 21173,
+  "deciding_factor": "Emergency admission on doctor's advice; the patient must act on the doctor's advice",
+  "expected": {
+    "decision": "contest",
+    "should_contest": true,
+    "partial": false,
+    "key_grounds": [
+      "doctor_advised_admission",
+      "emergency_admission"
+    ],
+    "key_rules": [
+      "policy_medical_advice_requirement"
+    ],
+    "scored": true,
+    "exclude_reason": ""
+  },
+  "documents_in_award": [],
+  "notes": "Key precedent pattern: doctor's advice in an emergency.",
+  "checked_by_owner": true,
+  "verified_against_source": {
+    "by": "claude",
+    "date": "2026-12-09",
+    "method": "Names, award numbers, dates and amounts string-matched against the PDF; outcome re-read from award text",
+    "fixed": ""
+  }
+}

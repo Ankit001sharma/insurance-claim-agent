@@ -1,0 +1,52 @@
+{
+  "id": "HNR-026",
+  "source": {
+    "award_no": "IO/MUM/A/250/2010-2011",
+    "ombudsman_office": "Mumbai",
+    "award_date": "2010-09-20",
+    "insurer": "New India",
+    "complainant": "Phiroz M Amaria",
+    "file": "data/raw/awards/ombudsman-mediclaim-book13-2010.pdf",
+    "page": 302
+  },
+  "ground_type": "opd_treatment",
+  "rules_era": "pre-2016 (before IRDAI standard definitions)",
+  "rejection_reason_as_written": "OPD treatment that does not require hospitalisation (clause 1.0)",
+  "facts": {
+    "admission": null,
+    "discharge": null,
+    "hours_in_hospital": null,
+    "diagnosis": "Right eye choroidal neovascularisation (ARMD)",
+    "treatment_given": "Three intravitreal Lucentis injections at an eye clinic",
+    "doctor_advised_admission": null,
+    "amount_claimed_inr": 122004
+  },
+  "insurer_argument": "OPD treatment per internal circular of Feb 2009",
+  "complainant_argument": "Given in OT under surgical care; eye surgery is exempt from 24-hour rule",
+  "outcome": "partly_allowed",
+  "amount_awarded_inr": null,
+  "deciding_factor": "Advance in medical technology, but doctors divided on inpatient vs outpatient; cost shared 50:50",
+  "expected": {
+    "decision": "contest",
+    "should_contest": true,
+    "partial": true,
+    "key_grounds": [
+      "procedure_needs_operation_theatre"
+    ],
+    "key_rules": [
+      "policy_24_hour_condition",
+      "policy_day_care_exceptions"
+    ],
+    "scored": true,
+    "exclude_reason": ""
+  },
+  "documents_in_award": [],
+  "notes": "Paid 50%.",
+  "checked_by_owner": false,
+  "verified_against_source": {
+    "by": "claude",
+    "date": "2026-12-09",
+    "method": "Names, award numbers, dates and amounts string-matched against the PDF; outcome re-read from award text",
+    "fixed": ""
+  }
+}

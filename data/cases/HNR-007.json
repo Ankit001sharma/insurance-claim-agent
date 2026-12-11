@@ -1,0 +1,52 @@
+{
+  "id": "HNR-007",
+  "source": {
+    "award_no": "11-003-0419-11",
+    "ombudsman_office": "Ahmedabad",
+    "award_date": "2010-08-17",
+    "insurer": "National",
+    "complainant": "Ajitsinh B Chavda",
+    "file": "data/raw/awards/ombudsman-mediclaim-book13-2010.pdf",
+    "page": 70
+  },
+  "ground_type": "opd_treatment",
+  "rules_era": "pre-2016 (before IRDAI standard definitions)",
+  "rejection_reason_as_written": "Clause 4.14 excludes OPD treatment",
+  "facts": {
+    "admission": null,
+    "discharge": null,
+    "hours_in_hospital": null,
+    "diagnosis": "Dog bite",
+    "treatment_given": "Anti-rabies vaccination",
+    "doctor_advised_admission": false,
+    "amount_claimed_inr": null
+  },
+  "insurer_argument": "Treatment was domiciliary/OPD; treating doctor's certificate says OPD",
+  "complainant_argument": "It was day-care treatment in hospital",
+  "outcome": "dismissed",
+  "amount_awarded_inr": null,
+  "deciding_factor": "Treating doctor's own certificate showed OPD treatment without hospitalisation",
+  "expected": {
+    "decision": "accept",
+    "should_contest": false,
+    "partial": false,
+    "key_grounds": [
+      "treatment_possible_as_opd",
+      "not_admitted_as_inpatient"
+    ],
+    "key_rules": [
+      "policy_opd_exclusion"
+    ],
+    "scored": true,
+    "exclude_reason": ""
+  },
+  "documents_in_award": [],
+  "notes": "",
+  "checked_by_owner": true,
+  "verified_against_source": {
+    "by": "claude",
+    "date": "2026-12-09",
+    "method": "Names, award numbers, dates and amounts string-matched against the PDF; outcome re-read from award text",
+    "fixed": ""
+  }
+}
