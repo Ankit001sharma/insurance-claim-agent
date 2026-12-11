@@ -4,9 +4,12 @@ Usage:
     from backend.core.llm import complete
     text, cost = complete("Summarise this", tier="fast")
 """
+from backend.core.config import settings  # first: sets LiteLLM environment options
+
+import litellm
 from litellm import completion, completion_cost
 
-from backend.core.config import settings
+litellm.suppress_debug_info = True  # hide the repeated "Provider List" help text
 
 
 class EmptyResponse(Exception):
@@ -71,3 +74,63 @@ def complete(prompt: str, tier: str = "fast", system: str | None = None,
             "If finish_reason is 'length', raise max_tokens."
         )
     return text, cost
+
+
+# ---------------------------------------------------------------------------
+# Multi-turn chat with tools (used by agents)
+# ---------------------------------------------------------------------------
+import os
+import re
+import time
+
+from litellm.exceptions import RateLimitError
+
+# Minimum gap between model calls, to stay inside free-tier requests-per-minute limits.
+MIN_INTERVAL = float(os.getenv("LLM_MIN_INTERVAL_SECONDS", "6"))
+_last_call = [0.0]
+
+
+def _pace():
+    wait = MIN_INTERVAL - (time.time() - _last_call[0])
+    if wait > 0:
+        time.sleep(wait)
+    _last_call[0] = time.time()
+
+
+def chat(messages: list[dict], tools: list[dict] | None = None, tier: str = "fast",
+         tracker: CostTracker | None = None, max_waits: int = 5, **kwargs):
+    """One model turn. Returns the assistant message (may contain tool_calls)."""
+    model = settings.model_strong if tier == "strong" else settings.model_fast
+    if model.startswith("gemini/"):
+        kwargs.setdefault("reasoning_effort", "low")
+    if tools:
+        kwargs["tools"] = tools
+
+    last_error = None
+    for name in [model, *settings.fallback_models]:
+        for attempt in range(max_waits):
+            _pace()
+            try:
+                response = completion(model=name, messages=messages, **kwargs)
+                try:
+                    cost = completion_cost(completion_response=response) or 0.0
+                except Exception:
+                    cost = 0.0
+                if tracker:
+                    tracker.add(cost)
+                    tracker.models = getattr(tracker, "models", []) + [name]
+                return response.choices[0].message
+            except RateLimitError as e:
+                last_error = e
+                if "per day" in str(e).lower():
+                    print(f"    [{name}] daily quota used up, trying next model")
+                    break  # daily quota gone for this model: try the fallback model
+                m = re.search(r"retry in ([\d.]+)s", str(e))
+                wait = float(m.group(1)) + 2 if m else 20
+                print(f"    [{name}] rate limit, waiting {wait:.0f}s")
+                time.sleep(wait)
+            except Exception as e:  # overloaded (503) etc.: short wait, then retry
+                last_error = e
+                print(f"    [{name}] {type(e).__name__}: {str(e)[:120]} - retrying in 10s")
+                time.sleep(10)
+    raise last_error

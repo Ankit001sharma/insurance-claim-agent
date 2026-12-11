@@ -39,15 +39,23 @@ def _file_text(rel_path: str) -> str | None:
 
 
 def check_citation(citation: dict | None) -> str:
-    """Returns 'verified', 'quote_not_found', 'file_missing', 'no_file' or 'missing'."""
+    """Returns 'verified', 'verified_case', 'quote_not_found', 'file_missing', 'no_file' or 'missing'.
+
+    Case citations (quotes from the case facts) are checked by the agent runner against the exact
+    case text it was given; their 'verified' flag is set by code, not by the model.
+    """
     if not citation or not citation.get("quote"):
         return "missing"
+    if citation.get("source") == "case":
+        return "verified_case" if citation.get("verified") else "quote_not_found"
     if not citation.get("file"):
         return "no_file"
     text = _file_text(citation["file"])
     if text is None:
         return "file_missing"
-    return "verified" if _norm(citation["quote"]) in text else "quote_not_found"
+    if _norm(citation["quote"]) in text or citation.get("verified"):
+        return "verified"   # 'verified' flag = quote found in the extracted chunk of that file
+    return "quote_not_found"
 
 
 @dataclass

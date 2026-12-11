@@ -1,9 +1,10 @@
-"""Run a system over all scored test cases and save a report.
+"""Run a system over the scored test cases and save a report.
 
-    python -m evals.run_eval --system always_contest
-    python -m evals.run_eval --system oracle      (sanity check: must score 100%)
+    python -m evals.run_eval --system always_accept
+    python -m evals.run_eval --system single_agent --limit 3        (try 3 cases first)
+    python -m evals.run_eval --system single_agent --resume         (continue an interrupted run)
 
-Real systems get added to SYSTEMS as they are built (single agent in week 2-3, the team later).
+Each case's answer is saved as soon as it is done, so a stopped run loses nothing.
 """
 import argparse
 import json
@@ -24,40 +25,79 @@ def always_accept(inp: dict) -> dict:
     return {"decision": "accept", "grounds": [], "rules": []}
 
 
-SYSTEMS = {"always_contest": always_contest, "always_accept": always_accept}
+def single_agent(inp: dict) -> dict:
+    from backend.agents.single_agent import run as run_agent
+    return run_agent(inp)
 
 
-def run(system_name: str) -> dict:
+SYSTEMS = {"always_contest": always_contest, "always_accept": always_accept, "single_agent": single_agent}
+
+
+def _oracle(case: dict) -> dict:  # reads the answers: only for testing the scorer itself
+    return {"decision": case["expected"]["decision"],
+            "grounds": [{"ground": g} for g in case["expected"]["key_grounds"]],
+            "rules": case["expected"]["key_rules"]}
+
+
+def run(system_name: str, limit: int | None = None, resume: bool = False, only: list[str] | None = None) -> dict:
     cases = load_cases(scored_only=True)
-    if system_name == "oracle":  # reads the answers: only for testing the scorer itself
-        answer_for = lambda c: {"decision": c["expected"]["decision"],
-                                "grounds": [{"ground": g} for g in c["expected"]["key_grounds"]],
-                                "rules": c["expected"]["key_rules"]}
-    else:
-        system = SYSTEMS[system_name]
-        answer_for = lambda c: system(system_input(c))
+    if only:
+        cases = [c for c in cases if c["id"] in only]
+    if limit:
+        cases = cases[:limit]
+
+    RUNS_DIR.mkdir(exist_ok=True)
+    work_dir = None
+    if resume:
+        previous = sorted(RUNS_DIR.glob(f"*-{system_name}.d"))
+        work_dir = previous[-1] if previous else None
+    if work_dir is None:
+        work_dir = RUNS_DIR / f"{datetime.now():%Y%m%d-%H%M%S}-{system_name}.d"
+        work_dir.mkdir()
 
     results, scores = [], []
-    for case in cases:
-        try:
-            answer = answer_for(case)
-            error = None
-        except Exception as e:  # one failing case should not stop the run
-            answer, error = {"decision": None, "grounds": [], "rules": []}, str(e)
+    for n, case in enumerate(cases, 1):
+        saved = work_dir / f"{case['id']}.json"
+        if saved.exists():
+            answer, error = json.loads(saved.read_text(encoding="utf-8")).values()
+        else:
+            try:
+                answer = _oracle(case) if system_name == "oracle" else SYSTEMS[system_name](system_input(case))
+                error = None
+            except Exception as e:  # one failing case should not stop the run
+                answer, error = {"decision": None, "grounds": [], "rules": []}, f"{type(e).__name__}: {e}"
+            saved.write_text(json.dumps({"answer": answer, "error": error}, indent=2, ensure_ascii=False),
+                             encoding="utf-8")
         s = score_case(case, answer)
         scores.append(s)
-        results.append({"case": case["id"], "answer": answer, "error": error, "score": s.__dict__})
+        results.append({"case": case["id"], "expected": case["expected"]["decision"], "answer": answer,
+                        "error": error, "score": s.__dict__})
+        mark = "ok " if s.decision_correct else "XX "
+        models = ",".join(m.split("/")[-1] for m in answer.get("models", []))
+        print(f"[{n}/{len(cases)}] {mark}{case['id']}: got {answer.get('decision')}, "
+              f"expected {case['expected']['decision']}" + (f"  [{models}]" if models else "")
+              + (f"  ERROR {error[:80]}" if error else ""))
 
     summary = summarise(scores)
-    RUNS_DIR.mkdir(exist_ok=True)
-    out = RUNS_DIR / f"{datetime.now():%Y%m%d-%H%M%S}-{system_name}.json"
-    out.write_text(json.dumps({"system": system_name, "summary": summary, "results": results}, indent=2))
-    return {"summary": summary, "report": str(out)}
+    summary["errors"] = sum(1 for r in results if r["error"])
+    used = sorted({m for r in results for m in r["answer"].get("models", [])})
+    summary["models_used"] = used
+    if len(used) > 1:
+        print("WARNING: more than one model answered in this run; scores mix models.")
+    summary["cost_usd"] = round(sum(r["answer"].get("cost_usd", 0) or 0 for r in results), 4)
+    report = work_dir.with_suffix(".json")
+    report.write_text(json.dumps({"system": system_name, "summary": summary, "results": results},
+                                 indent=2, ensure_ascii=False), encoding="utf-8")
+    return {"summary": summary, "report": str(report)}
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--system", default="always_contest", choices=[*SYSTEMS, "oracle"])
-    result = run(ap.parse_args().system)
+    ap.add_argument("--system", default="always_accept", choices=[*SYSTEMS, "oracle"])
+    ap.add_argument("--limit", type=int, help="only the first N cases")
+    ap.add_argument("--only", nargs="*", help="only these case ids, e.g. HNR-001 HNR-007")
+    ap.add_argument("--resume", action="store_true", help="continue the latest run of this system")
+    a = ap.parse_args()
+    result = run(a.system, limit=a.limit, resume=a.resume, only=a.only)
     print(json.dumps(result["summary"], indent=2))
     print("Report:", result["report"])

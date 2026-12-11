@@ -37,8 +37,13 @@ Start date: 9 Dec 2026 · Target: about 17 Feb 2027 · 4 hours a day, 5 days a w
 
 ## Week 2 tasks
 - [x] Day 6: document reader (backend/ingest/pdf_reader.py, scripts/ingest.py): 669 citable chunks from 5 documents, each with page number; Hindi pages of the Master Circular dropped; award book excluded from search (it is the test set)
-- [ ] Day 7: search returning exact text + page
-- [ ] Day 8: single agent v1
+- [x] Day 7: search (backend/knowledge/search.py): keyword (BM25) + meaning (Gemini embeddings), fused; 6 retrieval tests pass on keywords alone
+- [x] Owner built the embeddings index; all search tests pass
+- [x] Day 8: single agent v1 (backend/agents/single_agent.py): chooses its own searches, submits decision + grounds from the fixed list, every citation checked by code (invented quotes flagged); tested with a fake model
+- [x] First real run, 3 cases (11 Dec): 3/3 decisions right, grounds recall 0.83, precision 0.61, rules recall 1.0; 7/9 citations verified, cost $0.02
+- [x] Fixes from that run: case shown as plain text so facts can be quoted exactly (" | " joins two lines); prompt: citation must prove its ground; each answer records which model produced it; warning when a run mixes models
+- [ ] Full 24-case run on ONE model (free Flash daily quota ran out after ~3 cases)
+- Open question: HNR-002 expects 'insurer_gave_no_medical_opinion' but the case input does not clearly show it; review after full run (do not edit the test just to pass)
 - [ ] Day 9: first real eval run + failure review
 - [ ] Day 10: fix the biggest failure
 
@@ -50,3 +55,4 @@ Start date: 9 Dec 2026 · Target: about 17 Feb 2027 · 4 hours a day, 5 days a w
 ## How to run the tests
 - `python -m pytest evals -q` checks the scorer and test data.
 - `python -m evals.run_eval --system always_accept` runs a system over all scored cases; reports go to evals/runs/.
+- `python -m evals.run_eval --system single_agent --limit 3` tries the agent on 3 cases; `--resume` continues a stopped run.

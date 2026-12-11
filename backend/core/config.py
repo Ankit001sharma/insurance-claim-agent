@@ -8,6 +8,9 @@ from dotenv import load_dotenv
 ROOT = Path(__file__).resolve().parents[2]
 load_dotenv(ROOT / ".env")
 
+# Use LiteLLM's built-in price list instead of downloading it at every start (slow, often times out).
+os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
+
 # LiteLLM model prefix -> the .env key that provider needs. LiteLLM reads these keys itself.
 PROVIDER_KEYS = {
     "gemini": "GEMINI_API_KEY",
