@@ -72,7 +72,7 @@ class CaseScore:
 def score_case(case: dict, answer: dict) -> CaseScore:
     exp = case["expected"]
     got_grounds = [g.get("ground") for g in answer.get("grounds", [])]
-    got_rules = answer.get("rules", [])
+    got_rules = [r if isinstance(r, str) else r.get("rule") for r in answer.get("rules", [])]
     unknown = [g for g in got_grounds if g not in ALL_GROUNDS] + [r for r in got_rules if r not in RULES]
 
     exp_g, got_g = set(exp["key_grounds"]), set(got_grounds)
@@ -81,6 +81,10 @@ def score_case(case: dict, answer: dict) -> CaseScore:
     for g in answer.get("grounds", []):
         status = check_citation(g.get("citation"))
         cites[status] = cites.get(status, 0) + 1
+    for r in answer.get("rules", []):
+        if isinstance(r, dict):
+            status = "rule_" + check_citation(r.get("citation"))
+            cites[status] = cites.get(status, 0) + 1
 
     return CaseScore(
         case_id=case["id"],

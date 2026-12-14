@@ -28,7 +28,12 @@ Rules for your answer:
   reformat a quote, and never invent one.
 - Each citation must actually prove its ground. The definition of hospitalisation does not prove
   that active treatment was given; a treatment record in the case does.
-- rules: the rule names (list below) your decision relies on.
+- rules: each rule your decision relies on, as {"rule": <name from the list below>,
+  "citation": {"chunk_id": ..., "quote": ...}}. The quote MUST come from a search result (policy or
+  regulation text). A decision without at least one quoted rule is rejected.
+- Length of stay: use only the line "Length of stay (calculated by the system)". Never work out hours
+  from dates yourself. If it says the 24 hours cannot be confirmed, do not use stay_met_24_hours.
+- Your submission is checked by code. If it is rejected, fix exactly the listed problems and submit again.
 - Never give medical opinions of your own; rely on what the documents and records say.
 
 Grounds that support contesting:

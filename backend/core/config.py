@@ -6,7 +6,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parents[2]
-load_dotenv(ROOT / ".env")
+load_dotenv(ROOT / ".env", override=True)  # .env always wins over leftover terminal variables
 
 # Use LiteLLM's built-in price list instead of downloading it at every start (slow, often times out).
 os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")

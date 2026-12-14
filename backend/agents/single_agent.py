@@ -8,10 +8,12 @@ from pathlib import Path
 
 from backend.core.llm import CostTracker, chat
 from backend.knowledge.search import search
+from backend.rules.stay import stay_facts
 from evals.vocab import INSURER_GROUNDS, PATIENT_GROUNDS, RULES
 
 PROMPT_FILE = Path(__file__).parent / "prompts" / "single_agent.md"
-MAX_STEPS = 8
+MAX_STEPS = 10
+MAX_RESUBMITS = 2   # times the agent may fix an answer that fails validation
 
 TOOLS = [
     {"type": "function", "function": {
@@ -37,7 +39,13 @@ TOOLS = [
                     "chunk_id": {"type": "string"}, "source": {"type": "string"},
                     "quote": {"type": "string"}}, "required": ["quote"]}},
                 "required": ["ground", "citation"]}},
-            "rules": {"type": "array", "items": {"type": "string", "enum": list(RULES)}}},
+            "rules": {"type": "array", "description": "Each rule relied on, with a quote from a search result",
+                      "items": {"type": "object", "properties": {
+                          "rule": {"type": "string", "enum": list(RULES)},
+                          "citation": {"type": "object", "properties": {
+                              "chunk_id": {"type": "string"}, "quote": {"type": "string"}},
+                              "required": ["chunk_id", "quote"]}},
+                          "required": ["rule", "citation"]}}},
             "required": ["decision", "summary", "grounds", "rules"]}}},
 ]
 
@@ -88,9 +96,42 @@ def render_case(case_input: dict) -> str:
         if isinstance(v, bool):
             v = "yes" if v else "no"
         lines.append(f"- {label}: {v}")
+    f = case_input.get("facts", {})
+    lines.append("- Length of stay (calculated by the system): "
+                 + stay_facts(f.get("admission"), f.get("discharge"), f.get("hours_in_hospital"))["text"])
     lines += [f"Insurer's argument: {case_input.get('insurer_argument', '')}",
               f"Policyholder's argument: {case_input.get('complainant_argument', '')}"]
     return "\n".join(lines)
+
+
+def validate(answer: dict, case_input: dict) -> list[str]:
+    """Problems that code can detect. The agent is asked to fix them before the answer is accepted."""
+    problems = []
+    if answer.get("decision") not in ("contest", "accept"):
+        problems.append("decision must be 'contest' or 'accept'.")
+    for g in answer.get("grounds", []):
+        if g.get("ground") not in PATIENT_GROUNDS and g.get("ground") not in INSURER_GROUNDS:
+            problems.append(f"'{g.get('ground')}' is not an allowed ground name; use one from the lists exactly.")
+    for r in answer.get("rules", []):
+        if r.get("rule") not in RULES:
+            problems.append(f"'{r.get('rule')}' is not an allowed rule name; use one from the list exactly.")
+    for g in answer.get("grounds", []):
+        if not g["citation"].get("verified"):
+            problems.append(f"The quote for ground '{g['ground']}' was not found word for word in its source "
+                            f"({g['citation'].get('problem') or 'copy it exactly'}).")
+    rules = answer.get("rules", [])
+    if not rules:
+        problems.append("List at least one rule, each with a quote from a search result.")
+    for r in rules:
+        c = r.get("citation", {})
+        if c.get("source") == "case" or not c.get("verified"):
+            problems.append(f"Rule '{r.get('rule')}' needs an exact quote from a search result "
+                            "(policy or regulation text), with its chunk_id.")
+    f = case_input.get("facts", {})
+    stay = stay_facts(f.get("admission"), f.get("discharge"), f.get("hours_in_hospital"))
+    if any(g["ground"] == "stay_met_24_hours" for g in answer.get("grounds", [])) and stay["met_24h"] is not True:
+        problems.append(f"'stay_met_24_hours' is not supported: {stay['text']}.")
+    return problems
 
 
 def _tool_call_dict(tc) -> dict:
@@ -106,7 +147,7 @@ def run(case_input: dict, chat_fn=chat, search_fn=search, tier: str = "fast") ->
     case_text = render_case(case_input)
     messages = [{"role": "system", "content": _system_prompt()},
                 {"role": "user", "content": "Case:\n" + case_text}]
-    tracker, seen, trace = CostTracker(), {}, []
+    tracker, seen, trace, resubmits = CostTracker(), {}, [], 0
 
     for step in range(MAX_STEPS):
         last = step == MAX_STEPS - 1
@@ -131,10 +172,20 @@ def run(case_input: dict, chat_fn=chat, search_fn=search, tier: str = "fast") ->
             if name == "submit_assessment":
                 grounds = [{**g, "citation": _resolve_citation(g.get("citation"), seen, case_text)}
                            for g in args.get("grounds", [])]
-                trace.append({"step": step, "tool": name})
+                rules = [{**r, "citation": _resolve_citation(r.get("citation"), seen, case_text)}
+                         for r in args.get("rules", []) if isinstance(r, dict)]
+                answer = {"decision": args.get("decision"), "grounds": grounds, "rules": rules}
+                problems = validate(answer, case_input)
+                if problems and resubmits < MAX_RESUBMITS:
+                    resubmits += 1
+                    trace.append({"step": step, "tool": name, "rejected": problems})
+                    messages.append({"role": "tool", "tool_call_id": tc.id, "name": name, "content": json.dumps(
+                        {"status": "rejected", "fix_these_and_submit_again": problems}, ensure_ascii=False)})
+                    continue
+                trace.append({"step": step, "tool": name, "unresolved_problems": problems})
                 return {"decision": args.get("decision"), "summary": args.get("summary", ""),
                         "confidence": args.get("confidence"), "grounds": grounds,
-                        "rules": args.get("rules", []),
+                        "rules": rules, "resubmits": resubmits, "unresolved_problems": problems,
                         "trace": trace, "cost_usd": round(tracker.spent_usd, 5), "steps": step + 1,
                         "models": sorted(set(getattr(tracker, "models", [])))}
             if name == "search_policy_and_rules":

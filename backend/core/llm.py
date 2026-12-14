@@ -129,8 +129,14 @@ def chat(messages: list[dict], tools: list[dict] | None = None, tier: str = "fas
                 wait = float(m.group(1)) + 2 if m else 20
                 print(f"    [{name}] rate limit, waiting {wait:.0f}s")
                 time.sleep(wait)
-            except Exception as e:  # overloaded (503) etc.: short wait, then retry
+            except Exception as e:
                 last_error = e
-                print(f"    [{name}] {type(e).__name__}: {str(e)[:120]} - retrying in 10s")
+                text = str(e).lower()
+                temporary = any(w in text for w in ("503", "overloaded", "unavailable", "high demand",
+                                                     "timeout", "timed out", "connection", "502", "504"))
+                if not temporary:  # wrong key, no subscription, bad request: retrying cannot help
+                    print(f"    [{name}] {type(e).__name__}: {str(e)[:120]} - not retryable, trying next model")
+                    break
+                print(f"    [{name}] temporarily unavailable - retrying in 10s")
                 time.sleep(10)
     raise last_error

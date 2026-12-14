@@ -42,12 +42,19 @@ Start date: 9 Dec 2026 · Target: about 17 Feb 2027 · 4 hours a day, 5 days a w
 - [x] Day 8: single agent v1 (backend/agents/single_agent.py): chooses its own searches, submits decision + grounds from the fixed list, every citation checked by code (invented quotes flagged); tested with a fake model
 - [x] First real run, 3 cases (11 Dec): 3/3 decisions right, grounds recall 0.83, precision 0.61, rules recall 1.0; 7/9 citations verified, cost $0.02
 - [x] Fixes from that run: case shown as plain text so facts can be quoted exactly (" | " joins two lines); prompt: citation must prove its ground; each answer records which model produced it; warning when a run mixes models
-- [ ] Full 24-case run on ONE model (free Flash daily quota ran out after ~3 cases)
+- [x] Full 24-case run, 14 Dec, Flash-Lite only: decisions 79.2% (baseline 58.3%), grounds recall 0.66, precision 0.57, rules recall 0.69, cost $0.075. Report: evals/runs/20261214-091336-single_agent.json
+- [x] Day 9 failure review: (1) zero document citations, 51/51 quotes were from case facts; (2) HNR-015/020 claimed 24h from dates alone; (3) HNR-018/019 ignored doctor's advice and emergency; (4) HNR-014 cannot express a partial win
+- [x] Day 10 fixes (general, not tuned to specific cases): rules must cite a search result; code validates answers and sends them back (up to 2 resubmits); length of stay calculated by code (backend/rules/stay.py)
+- [x] Re-run 14 Dec (report 20261214-101659): decisions 79.2% (same 5 wrong), grounds recall 0.73 (up from 0.66), precision 0.62, rules recall 0.58 (down: agent now lists only rules it can quote), document citations 0 -> 34 all verified, 11/24 cases self-corrected after a send-back, 0 unresolved, cost $0.14
+- [x] Misspelled ground names (e.g. 'stay_net_24_hours') now rejected by validation
+- Week 2 target check: decisions well above 58% YES; every ground cited YES; rules recall >= 0.8 NO (0.58)
+- [ ] Held-out set: 8-10 consumer court judgments (Indian Kanoon) never used for tuning, before fixing (3) and (4)
 - Open question: HNR-002 expects 'insurer_gave_no_medical_opinion' but the case input does not clearly show it; review after full run (do not edit the test just to pass)
 - [ ] Day 9: first real eval run + failure review
 - [ ] Day 10: fix the biggest failure
 
 ## Log
+- 14 Dec: first full run 79.2%. Fixes: required document citations, self-correction loop, stay hours by code.
 - 11 Dec: repo created (github.com/Ankit001sharma/insurance-claim-agent). Source files renamed. Day 6 done.
 - 10 Dec: test set verified (26 cases, 24 scored). Scorer built. Baselines: always accept 58.3%, always contest 41.7%, oracle 100%.
 - 9 Dec: project set up. Sources downloaded. Ombudsman award lists no longer public; Mediclaim-Book13 (~200 awards, 2010) plus consumer court judgments will supply test cases.
