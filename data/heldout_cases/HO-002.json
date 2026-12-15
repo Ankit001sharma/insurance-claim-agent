@@ -1,0 +1,47 @@
+{
+  "id": "HO-002",
+  "source": {
+    "court": "Madhya Pradesh State Commission",
+    "judgment_date": "2026-07-15",
+    "insurer": "Oriental",
+    "file": "data/raw/heldout/Rahul_vs_Oriental_Insu_Co_Ltd_on_15_July_2026.PDF"
+  },
+  "set": "heldout",
+  "rejection_reason_as_written": "Not payable: panel doctor's opinion that intravitreal injections are an OPD procedure",
+  "facts": {
+    "admission": "2015-09-02",
+    "discharge": "2015-09-03",
+    "hours_in_hospital": null,
+    "diagnosis": "Left eye wet AMD (CNVM)",
+    "treatment_given": "Intravitreal Lucentis injection; admitted one day on 2.9.2015 because the patient was uncomfortable; later injections (Oct 2015 to Mar 2016) with same-day discharge",
+    "doctor_advised_admission": true,
+    "amount_claimed_inr": null
+  },
+  "insurer_argument": "Lucentis injection is an OPD procedure; policy needs 24 hours; no bed head tickets produced",
+  "complainant_argument": "Treating doctor certified the first injection needed one day's admission",
+  "outcome": "partly_allowed",
+  "amount_awarded_inr": null,
+  "deciding_factor": "First admission (2.9.2015) was hospitalisation on the doctor's advice and is payable; later same-day injections were not",
+  "expected": {
+    "decision": "contest",
+    "should_contest": true,
+    "partial": true,
+    "key_grounds": [
+      "doctor_advised_admission",
+      "treating_doctor_certificate",
+      "partly_admissible_expenses"
+    ],
+    "key_rules": [
+      "policy_24_hour_condition"
+    ],
+    "scored": true,
+    "exclude_reason": ""
+  },
+  "notes": "",
+  "checked_by_owner": false,
+  "verified_against_source": {
+    "by": "claude",
+    "date": "2026-12-14",
+    "method": "read from judgment text"
+  }
+}

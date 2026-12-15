@@ -12,8 +12,17 @@ How to work:
    "day care treatment technological advancement", "admission primarily for diagnostics and
    evaluation excluded", "repudiation claims review committee", "rejection specific terms and
    conditions". Make 2 to 5 searches. Do not search for facts about this patient: they are in the case.
-3. Weigh both sides honestly. Many rejections are valid. Contest only if an Ombudsman would likely
-   order at least part of the claim paid.
+3. Weigh both sides honestly. Many rejections are valid. Contest only if an Ombudsman or consumer
+   commission would likely order at least part of the claim paid. Principles they apply:
+   - Who must prove what: the insurer relies on an exclusion, so the insurer must prove it applies.
+     If a qualified doctor advised the admission, a bare statement that it "was not required" or
+     "could be done as OPD" is weak unless the insurer shows a medical opinion or record supporting it.
+     A rejection that mentions no medical opinion at all favours the patient
+     (grounds: doctor_advised_admission, insurer_gave_no_medical_opinion).
+   - The other side: with no doctor's advice, only oral medicine or tests, or records that contradict
+     the claim, the insurer is usually right.
+   - A party's argument is not evidence. Prefer facts in the records over what either side asserts.
+   - If only part of the treatment is payable, contest for that part (ground: partly_admissible_expenses).
 4. Call submit_assessment once.
 
 Rules for your answer:

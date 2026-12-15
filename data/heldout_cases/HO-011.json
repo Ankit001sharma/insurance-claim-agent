@@ -1,0 +1,45 @@
+{
+  "id": "HO-011",
+  "source": {
+    "court": "National Commission (NCDRC)",
+    "judgment_date": "2024-04-12",
+    "insurer": "Reliance General",
+    "file": "data/raw/heldout/Reliance_General_Insurance_Company_vs_Parimala_Gothe_Anr_on_12_April_2024.PDF"
+  },
+  "set": "heldout",
+  "rejection_reason_as_written": "Treatment was not in-patient treatment",
+  "facts": {
+    "admission": null,
+    "discharge": null,
+    "hours_in_hospital": null,
+    "diagnosis": "Osteoarthritis of both knees",
+    "treatment_given": "Sequentially programmed magnetic field therapy, 1 hour a day plus physiotherapy, for 21 days at a treatment centre",
+    "doctor_advised_admission": null,
+    "amount_claimed_inr": 140000
+  },
+  "insurer_argument": "Not in-patient; 24-hour hospitalisation required",
+  "complainant_argument": "Therapy on medical advice gave substantial relief",
+  "outcome": "allowed",
+  "amount_awarded_inr": null,
+  "deciding_factor": "Day-care list is indicative, not exhaustive; procedures needing less than 24 hours due to technology are covered; ambiguity read in favour of the insured",
+  "expected": {
+    "decision": "contest",
+    "should_contest": true,
+    "partial": false,
+    "key_grounds": [
+      "procedure_needs_operation_theatre"
+    ],
+    "key_rules": [
+      "policy_day_care_exceptions"
+    ],
+    "scored": true,
+    "exclude_reason": ""
+  },
+  "notes": "contrasts with 2010 award cases on similar QMR therapy, which were dismissed",
+  "checked_by_owner": false,
+  "verified_against_source": {
+    "by": "claude",
+    "date": "2026-12-14",
+    "method": "read from judgment text"
+  }
+}

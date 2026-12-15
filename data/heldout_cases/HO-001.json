@@ -1,0 +1,47 @@
+{
+  "id": "HO-001",
+  "source": {
+    "court": "Rajasthan State Commission",
+    "judgment_date": "2025-07-07",
+    "insurer": "IFFCO-Tokio",
+    "file": "data/raw/heldout/Iffco_Tokio_Gen_Ins_Com_Ltd_vs_Mirza_Saeed_Beg_on_7_July_2025.PDF"
+  },
+  "set": "heldout",
+  "rejection_reason_as_written": "Not covered under the terms and conditions of the policy (Corona Rakshak)",
+  "facts": {
+    "admission": "2020-11-28",
+    "discharge": "2020-12-02",
+    "hours_in_hospital": null,
+    "diagnosis": "COVID-19, asymptomatic",
+    "treatment_given": "Stay at a government COVID care centre for isolation and quarantine",
+    "doctor_advised_admission": null,
+    "amount_claimed_inr": 250000
+  },
+  "insurer_argument": "COVID care centre is not a hospital under the policy; policy needs 72 hours in a designated facility; asymptomatic COVID did not need hospitalisation, home isolation was enough",
+  "complainant_argument": "Was admitted and treated after testing COVID positive",
+  "outcome": "dismissed",
+  "amount_awarded_inr": null,
+  "deciding_factor": "Care centre was not a 'hospital'; asymptomatic patient only advised isolation; no records justifying hospitalisation",
+  "expected": {
+    "decision": "accept",
+    "should_contest": false,
+    "partial": false,
+    "key_grounds": [
+      "treatment_possible_as_opd",
+      "treatment_excluded_otherwise"
+    ],
+    "key_rules": [
+      "policy_other_exclusion",
+      "policy_medical_advice_requirement"
+    ],
+    "scored": true,
+    "exclude_reason": ""
+  },
+  "notes": "insurer appeal allowed; district order for the patient set aside",
+  "checked_by_owner": false,
+  "verified_against_source": {
+    "by": "claude",
+    "date": "2026-12-14",
+    "method": "read from judgment text"
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "id": "HO-010",
+  "source": {
+    "court": "National Commission (NCDRC)",
+    "judgment_date": "2016-05-12",
+    "insurer": "New India",
+    "file": "data/raw/heldout/New_India_Assurance_Co_Ltd_Anr_vs_Rajendra_Kapoor_on_12_May_2016.PDF"
+  },
+  "set": "heldout",
+  "rejection_reason_as_written": "Hospitalisation less than 24 hours; intimation delayed by 7 days",
+  "facts": {
+    "admission": "2002-12-17",
+    "discharge": "2002-12-18",
+    "hours_in_hospital": 7,
+    "diagnosis": "Severe obstructive sleep apnoea",
+    "treatment_given": "Polysomnography (sleep study) test; then bought a BiPAP machine for home use",
+    "doctor_advised_admission": null,
+    "amount_claimed_inr": 126500
+  },
+  "insurer_argument": "Stayed about 7 hours as an indoor patient for a test; not a listed exception to the 24-hour rule",
+  "complainant_argument": "Needed the test and machine on medical advice",
+  "outcome": "dismissed",
+  "amount_awarded_inr": null,
+  "deciding_factor": "Stay was about 7 hours and the treatment was not one of the listed exceptions to the 24-hour rule",
+  "expected": {
+    "decision": "accept",
+    "should_contest": false,
+    "partial": false,
+    "key_grounds": [
+      "under_24_hours_not_exempt",
+      "treatment_possible_as_opd"
+    ],
+    "key_rules": [
+      "policy_24_hour_condition",
+      "policy_day_care_exceptions"
+    ],
+    "scored": true,
+    "exclude_reason": ""
+  },
+  "notes": "NCDRC set aside the State Commission and agreed with the Ombudsman",
+  "checked_by_owner": false,
+  "verified_against_source": {
+    "by": "claude",
+    "date": "2026-12-14",
+    "method": "read from judgment text"
+  }
+}

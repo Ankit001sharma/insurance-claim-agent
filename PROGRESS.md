@@ -48,10 +48,35 @@ Start date: 9 Dec 2026 · Target: about 17 Feb 2027 · 4 hours a day, 5 days a w
 - [x] Re-run 14 Dec (report 20261214-101659): decisions 79.2% (same 5 wrong), grounds recall 0.73 (up from 0.66), precision 0.62, rules recall 0.58 (down: agent now lists only rules it can quote), document citations 0 -> 34 all verified, 11/24 cases self-corrected after a send-back, 0 unresolved, cost $0.14
 - [x] Misspelled ground names (e.g. 'stay_net_24_hours') now rejected by validation
 - Week 2 target check: decisions well above 58% YES; every ground cited YES; rules recall >= 0.8 NO (0.58)
-- [ ] Held-out set: 8-10 consumer court judgments (Indian Kanoon) never used for tuning, before fixing (3) and (4)
+- [x] Held-out set (data/heldout_cases, 14 Dec): 15 consumer court judgments 2016-2026, 13 patient wins / 2 insurer wins; baselines: always contest 86.7%, always accept 13.3%. Run with --set heldout
+- [x] First held-out run (14 Dec, report 20261214-110456): decisions 66.7% (below 'always contest' 86.7%), grounds recall 0.42, rules recall 0.43. Main failure: ignores doctor's advice / insurer's lack of medical opinion (HO-003/005/007, same as dev HNR-018/019). HO-011 is a genuine conflict between 2010 Ombudsman view and 2024 NCDRC view.
+- [x] Fix (general principle, seen in 5 cases across both sets): prompt now states burden of proof on insurer for exclusions, doctor's advice, parties' arguments are not evidence, partial payment
+- NOTE: the held-out set has now been looked at once to diagnose. Fresh judgments added from here on become the clean final test.
+- [ ] Add 4-6 more insurer-win judgments to balance the held-out set
+- [ ] Re-run dev and held-out with the new prompt (about 210 calls: may need two days on the free tier)
 - Open question: HNR-002 expects 'insurer_gave_no_medical_opinion' but the case input does not clearly show it; review after full run (do not edit the test just to pass)
 - [ ] Day 9: first real eval run + failure review
 - [ ] Day 10: fix the biggest failure
+
+## Code review (15 Dec)
+Session 1 done (bugs, with tests in tests/test_robustness.py):
+- [x] A1 budget cap: BudgetExceeded no longer treated as a failed call (it used to try the fallback model and spend more)
+- [x] A1b after a rate-limit wait the call is retried (not treated as success)
+- [x] A2 --resume re-runs cases that failed (errors were saved and reused before)
+- [x] A3 search falls back to keywords if the embedding API fails; query embeddings cached; O(n^2) filter fixed
+- [x] A4 malformed model output (strings, missing names) no longer crashes a case
+- [x] A5 validation: at least one ground; decision must have a ground on its side
+- [x] A6 stay: same-day = under 24h; impossible dates flagged
+- [x] B7 leak test covers held-out judgments too
+- [x] B8 search index records its embedding model; index from another model is ignored
+Session 2 done (cleanup):
+- [x] C12 one way to call models: chat(); complete() and EmptyResponse removed; check_setup uses chat()
+- [x] C13 unused settings (model_ocr, database_url) and search option (doc_ids) removed; one text helper (backend/core/text.py)
+- [x] C14 requirements: versions locked to the tested ones; unused mistralai and pydantic removed
+- [x] C15 vocabulary moved to backend/core/vocab.py (application no longer imports from evals/)
+- [x] C16 search: vectors normalised once at load; spelling normaliser no longer mangles words like "otherwise"
+- [x] C17 .env.example, config defaults, README, CLAUDE.md, scorer docstring, check_setup updated
+- [x] C18 duplicate judgments -> _to_delete/duplicate-judgments; 6 unused judgments -> data/raw/heldout/not_used; a personal resume found in data/raw/heldout moved to _to_delete/personal (never committed) To discuss: B9 (2025 Star policy as reference wording for 2010 cases), B10 (some dev inputs echo the Ombudsman's reasoning), B11 (no partial-win metric; errors counted as wrong).
 
 ## Log
 - 14 Dec: first full run 79.2%. Fixes: required document citations, self-correction loop, stay hours by code.

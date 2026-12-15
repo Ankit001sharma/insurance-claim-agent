@@ -39,8 +39,9 @@ def _oracle(case: dict) -> dict:  # reads the answers: only for testing the scor
             "rules": case["expected"]["key_rules"]}
 
 
-def run(system_name: str, limit: int | None = None, resume: bool = False, only: list[str] | None = None) -> dict:
-    cases = load_cases(scored_only=True)
+def run(system_name: str, limit: int | None = None, resume: bool = False, only: list[str] | None = None,
+        which: str = "dev") -> dict:
+    cases = load_cases(scored_only=True, which=which)
     if only:
         cases = [c for c in cases if c["id"] in only]
     if limit:
@@ -49,18 +50,19 @@ def run(system_name: str, limit: int | None = None, resume: bool = False, only: 
     RUNS_DIR.mkdir(exist_ok=True)
     work_dir = None
     if resume:
-        previous = sorted(RUNS_DIR.glob(f"*-{system_name}.d"))
+        previous = sorted(RUNS_DIR.glob(f"*-{which}-{system_name}.d"))
         work_dir = previous[-1] if previous else None
     if work_dir is None:
-        work_dir = RUNS_DIR / f"{datetime.now():%Y%m%d-%H%M%S}-{system_name}.d"
+        work_dir = RUNS_DIR / f"{datetime.now():%Y%m%d-%H%M%S}-{which}-{system_name}.d"
         work_dir.mkdir()
 
     results, scores = [], []
     for n, case in enumerate(cases, 1):
         saved = work_dir / f"{case['id']}.json"
-        if saved.exists():
-            answer, error = json.loads(saved.read_text(encoding="utf-8")).values()
-        else:
+        previous_result = json.loads(saved.read_text(encoding="utf-8")) if saved.exists() else None
+        if previous_result and not previous_result.get("error"):
+            answer, error = previous_result["answer"], None   # finished earlier: reuse
+        else:                                                   # new, or failed earlier: (re)run
             try:
                 answer = _oracle(case) if system_name == "oracle" else SYSTEMS[system_name](system_input(case))
                 error = None
@@ -86,7 +88,8 @@ def run(system_name: str, limit: int | None = None, resume: bool = False, only: 
         print("WARNING: more than one model answered in this run; scores mix models.")
     summary["cost_usd"] = round(sum(r["answer"].get("cost_usd", 0) or 0 for r in results), 4)
     report = work_dir.with_suffix(".json")
-    report.write_text(json.dumps({"system": system_name, "summary": summary, "results": results},
+    summary["set"] = which
+    report.write_text(json.dumps({"system": system_name, "set": which, "summary": summary, "results": results},
                                  indent=2, ensure_ascii=False), encoding="utf-8")
     return {"summary": summary, "report": str(report)}
 
@@ -97,7 +100,9 @@ if __name__ == "__main__":
     ap.add_argument("--limit", type=int, help="only the first N cases")
     ap.add_argument("--only", nargs="*", help="only these case ids, e.g. HNR-001 HNR-007")
     ap.add_argument("--resume", action="store_true", help="continue the latest run of this system")
+    ap.add_argument("--set", default="dev", choices=["dev", "heldout"],
+                    help="dev = Ombudsman awards used while building; heldout = court judgments, never tuned on")
     a = ap.parse_args()
-    result = run(a.system, limit=a.limit, resume=a.resume, only=a.only)
+    result = run(a.system, limit=a.limit, resume=a.resume, only=a.only, which=a.set)
     print(json.dumps(result["summary"], indent=2))
     print("Report:", result["report"])

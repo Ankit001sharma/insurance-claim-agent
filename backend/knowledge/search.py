@@ -14,7 +14,6 @@ import math
 import re
 from collections import Counter
 from functools import lru_cache
-from pathlib import Path
 
 from backend.ingest.pdf_reader import OUT_FILE as CHUNKS_FILE
 
@@ -29,8 +28,8 @@ def tokenize(text: str) -> list[str]:
     for w in words:
         if w in STOPWORDS or len(w) < 2:
             continue
-        # light normalisation so hospitalisation/hospitalization and plurals match
-        w = w.replace("isation", "ization").replace("ise", "ize")
+        # British/American spellings: hospitalisation -> hospitalization, hospitalised -> hospitalized
+        w = re.sub(r"is(ation|ed|ing)$", r"iz\1", w)
         if len(w) > 4 and w.endswith("s") and not w.endswith("ss"):
             w = w[:-1]
         out.append(w)
@@ -64,16 +63,26 @@ def _index():
     bm25 = BM25([tokenize(c["text"]) for c in chunks])
     vectors = None
     if EMBED_FILE.exists():
+        from backend.core.config import settings
         stored = json.loads(EMBED_FILE.read_text(encoding="utf-8"))
-        if stored.get("chunk_ids") == [c["id"] for c in chunks]:  # stale index is ignored, not trusted
-            vectors = stored["vectors"]
+        if stored.get("chunk_ids") != [c["id"] for c in chunks]:
+            print("    [search] meaning index is out of date (chunks changed): run scripts/build_index.py")
+        elif stored.get("model") != settings.model_embed:
+            print(f"    [search] meaning index was built with {stored.get('model')}, but MODEL_EMBED is "
+                  f"{settings.model_embed}: run scripts/build_index.py. Using keyword search.")
+        else:
+            vectors = [_unit(v) for v in stored["vectors"]]
     return chunks, bm25, vectors
 
 
-def _cosine(a: list[float], b: list[float]) -> float:
-    dot = sum(x * y for x, y in zip(a, b))
-    na, nb = math.sqrt(sum(x * x for x in a)), math.sqrt(sum(y * y for y in b))
-    return dot / (na * nb) if na and nb else 0.0
+def _unit(v) -> list[float]:
+    length = math.sqrt(sum(x * x for x in v))
+    return [x / length for x in v] if length else list(v)
+
+
+def _dot(a, b) -> float:
+    """Cosine similarity for unit-length vectors."""
+    return sum(x * y for x, y in zip(a, b))
 
 
 def _ranks(scores: list[float]) -> dict[int, int]:
@@ -81,21 +90,41 @@ def _ranks(scores: list[float]) -> dict[int, int]:
     return {i: r for r, i in enumerate(order)}
 
 
+@lru_cache(maxsize=512)
+def _embed_cached(query: str) -> tuple:
+    from backend.knowledge.embed import embed_query
+    return tuple(embed_query(query))
+
+
+_embedding_warned = [False]
+
+
+def _query_vector(query: str):
+    """Embedding for the query, or None if the API fails (quota, network): search then uses keywords."""
+    try:
+        return _embed_cached(query)
+    except Exception as e:
+        if not _embedding_warned[0]:
+            print(f"    [search] meaning search unavailable ({type(e).__name__}); using keyword search")
+            _embedding_warned[0] = True
+        return None
+
+
 def search(query: str, k: int = 5, kinds: tuple[str, ...] | None = None,
-           doc_ids: tuple[str, ...] | None = None, use_embeddings: bool = True) -> list[dict]:
+           use_embeddings: bool = True) -> list[dict]:
     """Best k chunks for the query. kinds: e.g. ("policy",) or ("regulation", "order")."""
     chunks, bm25, vectors = _index()
-    allowed = [i for i, c in enumerate(chunks)
-               if (not kinds or c["kind"] in kinds) and (not doc_ids or c["doc_id"] in doc_ids)]
+    allowed = [i for i, c in enumerate(chunks) if not kinds or c["kind"] in kinds]
+    allowed_set = set(allowed)
 
     kw = bm25.scores(tokenize(query))
-    kw_rank = _ranks([kw[i] if i in set(allowed) else -1 for i in range(len(chunks))])
+    kw_rank = _ranks([kw[i] if i in allowed_set else -1 for i in range(len(chunks))])
 
-    if use_embeddings and vectors is not None:
-        from backend.knowledge.embed import embed_query
-        q = embed_query(query)
-        sem = [_cosine(q, v) for v in vectors]
-        sem_rank = _ranks([sem[i] if i in set(allowed) else -1 for i in range(len(chunks))])
+    q = _query_vector(query) if use_embeddings and vectors is not None else None
+    if q is not None:
+        q = _unit(q)
+        sem = [_dot(q, v) for v in vectors]
+        sem_rank = _ranks([sem[i] if i in allowed_set else -1 for i in range(len(chunks))])
         # reciprocal rank fusion: good in either method => near the top
         fused = {i: 1 / (60 + kw_rank[i]) + 1 / (60 + sem_rank[i]) for i in allowed}
         method = "hybrid"

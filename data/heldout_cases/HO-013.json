@@ -1,0 +1,46 @@
+{
+  "id": "HO-013",
+  "source": {
+    "court": "Madhya Pradesh State Commission",
+    "judgment_date": "2022-11-21",
+    "insurer": "New India",
+    "file": "data/raw/heldout/The_New_India_Assurance_Co_Ltd_vs_Omendra_Kumar_Anr_on_21_November_2022.PDF"
+  },
+  "set": "heldout",
+  "rejection_reason_as_written": "Procedure at CMC Vellore was not an active line of treatment",
+  "facts": {
+    "admission": "2016-09-19",
+    "discharge": "2016-09-26",
+    "hours_in_hospital": null,
+    "diagnosis": "Mixed connective tissue disorder, interstitial lung disease, osteoporosis, hypothyroidism",
+    "treatment_given": "Investigations, examination, medicines prescribed and review advised",
+    "doctor_advised_admission": true,
+    "amount_claimed_inr": null
+  },
+  "insurer_argument": "No active line of treatment",
+  "complainant_argument": "Admitted on doctors' advice for treatment of serious chronic disease",
+  "outcome": "allowed",
+  "amount_awarded_inr": null,
+  "deciding_factor": "Discharge summary showed diagnosis, investigations, recommendations and medicines: a continuous active line of treatment",
+  "expected": {
+    "decision": "contest",
+    "should_contest": true,
+    "partial": false,
+    "key_grounds": [
+      "active_treatment_given",
+      "investigations_part_of_treatment"
+    ],
+    "key_rules": [
+      "policy_diagnostic_exclusion"
+    ],
+    "scored": true,
+    "exclude_reason": ""
+  },
+  "notes": "insurer's appeal dismissed",
+  "checked_by_owner": false,
+  "verified_against_source": {
+    "by": "claude",
+    "date": "2026-12-14",
+    "method": "read from judgment text"
+  }
+}

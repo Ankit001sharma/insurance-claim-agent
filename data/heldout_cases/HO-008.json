@@ -1,0 +1,48 @@
+{
+  "id": "HO-008",
+  "source": {
+    "court": "West Bengal State Commission",
+    "judgment_date": "2026-08-17",
+    "insurer": "National",
+    "file": "data/raw/heldout/National_Insurance_Co_Ltd_vs_Shri_Swapan_Majumdar_on_17_August_2026.PDF"
+  },
+  "set": "heldout",
+  "rejection_reason_as_written": "Clause 5.16: procedure could be done as outpatient; hospitalisation not required",
+  "facts": {
+    "admission": "2022-04-25",
+    "discharge": "2022-04-27",
+    "hours_in_hospital": null,
+    "diagnosis": "Transient loss of consciousness; atrial tachycardia on EPS",
+    "treatment_given": "Electrophysiological study (invasive cardiac procedure) on cardiologist's advice",
+    "doctor_advised_admission": true,
+    "amount_claimed_inr": null
+  },
+  "insurer_argument": "EPS can be done as outpatient; it was part of a package with RFA that was not completed",
+  "complainant_argument": "Underwent an invasive cardiac procedure on specialist advice; cashless was approved then withdrawn",
+  "outcome": "allowed",
+  "amount_awarded_inr": null,
+  "deciding_factor": "Insurer had no expert evidence that EPS could be done as outpatient for this patient",
+  "expected": {
+    "decision": "contest",
+    "should_contest": true,
+    "partial": false,
+    "key_grounds": [
+      "insurer_gave_no_medical_opinion",
+      "doctor_advised_admission",
+      "active_treatment_given"
+    ],
+    "key_rules": [
+      "policy_opd_exclusion",
+      "policy_medical_advice_requirement"
+    ],
+    "scored": true,
+    "exclude_reason": ""
+  },
+  "notes": "insurer's appeal dismissed",
+  "checked_by_owner": false,
+  "verified_against_source": {
+    "by": "claude",
+    "date": "2026-12-14",
+    "method": "read from judgment text"
+  }
+}

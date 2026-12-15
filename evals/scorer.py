@@ -1,27 +1,28 @@
-"""Score system answers against the expected answers in data/cases/.
+"""Score system answers against the expected answers in data/cases/ and data/heldout_cases/.
 
 A system answer for one case looks like:
 {
   "decision": "contest" | "accept",
-  "grounds": [
-     {"ground": "doctor_advised_admission",            # from evals/vocab.py
-      "citation": {"file": "data/raw/policies/x.pdf",  # optional for now
-                   "page": 4, "quote": "exact text"}}
+  "grounds": [                                          # names from backend/core/vocab.py
+     {"ground": "doctor_advised_admission",
+      "citation": {"source": "case", "quote": "Doctor advised admission: yes", "verified": true}}
   ],
-  "rules": ["policy_medical_advice_requirement"]
+  "rules": [
+     {"rule": "policy_24_hour_condition",
+      "citation": {"chunk_id": "star-comp-v24:p4:c8", "file": "data/raw/policies/...pdf", "page": 4,
+                   "quote": "minimum period of 24 consecutive", "verified": true}}
+  ]
 }
+Plain strings are also accepted for rules (used by the baselines and the oracle).
 """
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from evals.vocab import ALL_GROUNDS, RULES
+from backend.core.text import norm
+from backend.core.vocab import ALL_GROUNDS, RULES
 
 ROOT = Path(__file__).resolve().parents[1]
 _text_cache: dict[str, str] = {}
-
-
-def _norm(s: str) -> str:
-    return " ".join(s.lower().split())
 
 
 def _file_text(rel_path: str) -> str | None:
@@ -34,7 +35,7 @@ def _file_text(rel_path: str) -> str | None:
             text = " ".join(page.extract_text() or "" for page in PdfReader(str(path)).pages)
         else:
             text = path.read_text(encoding="utf-8", errors="ignore")
-        _text_cache[rel_path] = _norm(text)
+        _text_cache[rel_path] = norm(text)
     return _text_cache[rel_path]
 
 
@@ -53,7 +54,7 @@ def check_citation(citation: dict | None) -> str:
     text = _file_text(citation["file"])
     if text is None:
         return "file_missing"
-    if _norm(citation["quote"]) in text or citation.get("verified"):
+    if norm(citation["quote"]) in text or citation.get("verified"):
         return "verified"   # 'verified' flag = quote found in the extracted chunk of that file
     return "quote_not_found"
 

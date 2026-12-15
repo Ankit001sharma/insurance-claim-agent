@@ -1,0 +1,47 @@
+{
+  "id": "HO-005",
+  "source": {
+    "court": "Gujarat State Commission",
+    "judgment_date": "2023-11-10",
+    "insurer": "Oriental (via TPA)",
+    "file": "data/raw/heldout/Jagdishchandra_G_Chauhan_vs_E_Meditek_Tpa_Services_Pvt_Ltd_on_10_November_2023.PDF"
+  },
+  "set": "heldout",
+  "rejection_reason_as_written": "Clause 2.3: treatment was outdoor-based, no 24-hour hospitalisation required",
+  "facts": {
+    "admission": "2012-07-05",
+    "discharge": "2012-07-06",
+    "hours_in_hospital": null,
+    "diagnosis": "Chronic hepatitis C infection",
+    "treatment_given": "Injections; admitted for observation of reaction to the medicine (risk of anaphylaxis)",
+    "doctor_advised_admission": true,
+    "amount_claimed_inr": 218430
+  },
+  "insurer_argument": "Treatment was outpatient; no 24-hour hospitalisation needed",
+  "complainant_argument": "Treating doctor directed admission to observe reaction to the medicine",
+  "outcome": "partly_allowed",
+  "amount_awarded_inr": null,
+  "deciding_factor": "Admission on the doctor's written direction to observe a possibly dangerous drug reaction was justified; payment limited only by the sum insured",
+  "expected": {
+    "decision": "contest",
+    "should_contest": true,
+    "partial": true,
+    "key_grounds": [
+      "doctor_advised_admission",
+      "treating_doctor_certificate",
+      "active_treatment_given"
+    ],
+    "key_rules": [
+      "policy_24_hour_condition"
+    ],
+    "scored": true,
+    "exclude_reason": ""
+  },
+  "notes": "partial only because of the sum insured limit; on the rejection itself the patient won",
+  "checked_by_owner": false,
+  "verified_against_source": {
+    "by": "claude",
+    "date": "2026-12-14",
+    "method": "read from judgment text"
+  }
+}

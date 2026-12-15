@@ -22,9 +22,9 @@ def _search(i):
     return NS(content=None, tool_calls=[_call("search_policy_and_rules", {"query": "minimum 24 hours"}, i)])
 
 
-def _submit(i, grounds, rules):
+def _submit(i, grounds, rules, decision="contest"):
     return NS(content=None, tool_calls=[_call("submit_assessment", {
-        "decision": "contest", "summary": "s", "confidence": "medium", "grounds": grounds, "rules": rules}, i)])
+        "decision": decision, "summary": "s", "confidence": "medium", "grounds": grounds, "rules": rules}, i)])
 
 
 def _fake(script):
@@ -58,7 +58,8 @@ def test_invalid_answer_is_sent_back_and_fixed():
            {"ground": "active_treatment_given", "citation": {"source": "case", "quote": "an invented quote"}}]
     fixed = [{"ground": "under_24_hours_not_exempt",
               "citation": {"source": "case", "quote": "Admission: 2009-08-18 | Discharge: 2009-08-19"}}]
-    fake, calls = _fake([_search(1), _submit(2, bad, []), _submit(3, fixed, [RULE])])
+    # the corrected answer accepts the rejection, backed by an insurer-side ground
+    fake, calls = _fake([_search(1), _submit(2, bad, []), _submit(3, fixed, [RULE], decision="accept")])
     out = run(inp, chat_fn=fake, search_fn=lambda q, k, kinds=None: [HIT])
 
     rejection = json.loads(calls[2][-1]["content"])          # what the agent was told after submit #1
@@ -79,7 +80,7 @@ def test_render_case_shows_calculated_stay_and_hides_empty_facts():
 
 def test_system_prompt_lists_every_ground():
     from backend.agents.single_agent import _system_prompt
-    from evals.vocab import ALL_GROUNDS
+    from backend.core.vocab import ALL_GROUNDS
     p = _system_prompt()
     assert all(g in p for g in ALL_GROUNDS) and "{patient_grounds}" not in p
 

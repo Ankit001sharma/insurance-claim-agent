@@ -1,0 +1,47 @@
+{
+  "id": "HO-012",
+  "source": {
+    "court": "Punjab State Commission",
+    "judgment_date": "2017-05-12",
+    "insurer": "Oriental",
+    "file": "data/raw/heldout/S_S_Jaggi_vs_Oriental_Insurance_Company_Ltd_on_12_May_2017.PDF"
+  },
+  "set": "heldout",
+  "rejection_reason_as_written": "Not payable: injection treatment without 24-hour hospitalisation",
+  "facts": {
+    "admission": null,
+    "discharge": null,
+    "hours_in_hospital": null,
+    "diagnosis": "Prostate cancer",
+    "treatment_given": "Injectable zoledronic acid given in hospital on several dates (Jul-Oct 2014), same-day",
+    "doctor_advised_admission": true,
+    "amount_claimed_inr": null
+  },
+  "insurer_argument": "No 24-hour hospitalisation",
+  "complainant_argument": "Parenteral chemotherapy is exempt from the 24-hour rule; insurer paid the same treatment before",
+  "outcome": "allowed",
+  "amount_awarded_inr": null,
+  "deciding_factor": "Parenteral (injectable) chemotherapy is an exception to the 24-hour rule; insurer had paid the same treatment earlier",
+  "expected": {
+    "decision": "contest",
+    "should_contest": true,
+    "partial": false,
+    "key_grounds": [
+      "active_treatment_given",
+      "procedure_needs_operation_theatre"
+    ],
+    "key_rules": [
+      "policy_day_care_exceptions",
+      "policy_24_hour_condition"
+    ],
+    "scored": true,
+    "exclude_reason": ""
+  },
+  "notes": "",
+  "checked_by_owner": false,
+  "verified_against_source": {
+    "by": "claude",
+    "date": "2026-12-14",
+    "method": "read from judgment text"
+  }
+}

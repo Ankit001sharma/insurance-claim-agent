@@ -1,0 +1,47 @@
+{
+  "id": "HO-007",
+  "source": {
+    "court": "West Bengal State Commission",
+    "judgment_date": "2026-03-13",
+    "insurer": "National",
+    "file": "data/raw/heldout/National_Insurance_Co_Ltd_vs_Sri_Alok_Kumar_Laha_on_13_March_2026.PDF"
+  },
+  "set": "heldout",
+  "rejection_reason_as_written": "Claim was only for investigation, no treatment done (earlier letters cited missing IPD papers)",
+  "facts": {
+    "admission": "2015-10-29 21:11",
+    "discharge": "2015-10-31",
+    "hours_in_hospital": null,
+    "diagnosis": "Diabetes, hypertension; Holter showed frequent SVC and some PVC",
+    "treatment_given": "Admitted under a cardiologist; Holter monitoring",
+    "doctor_advised_admission": true,
+    "amount_claimed_inr": 25829
+  },
+  "insurer_argument": "Admission was for investigation only; no treatment",
+  "complainant_argument": "Admission was advised by the physician",
+  "outcome": "allowed",
+  "amount_awarded_inr": null,
+  "deciding_factor": "Prescription shows admission was advised; insurer's grounds kept changing; night admission is not for investigation only",
+  "expected": {
+    "decision": "contest",
+    "should_contest": true,
+    "partial": false,
+    "key_grounds": [
+      "doctor_advised_admission",
+      "investigations_part_of_treatment"
+    ],
+    "key_rules": [
+      "policy_diagnostic_exclusion",
+      "policy_medical_advice_requirement"
+    ],
+    "scored": true,
+    "exclude_reason": ""
+  },
+  "notes": "insurer's appeal dismissed",
+  "checked_by_owner": false,
+  "verified_against_source": {
+    "by": "claude",
+    "date": "2026-12-14",
+    "method": "read from judgment text"
+  }
+}

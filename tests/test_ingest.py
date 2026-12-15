@@ -27,9 +27,11 @@ def test_key_rules_are_findable_with_page(chunks, phrase, doc_id, page):
     assert hits[0].page == page
 
 
-def test_test_set_is_never_searchable():
+def test_test_sets_are_never_searchable():
+    """Award book (dev set) and court judgments (held-out set) must never be in the search index."""
     docs = json.loads(DOCS_FILE.read_text(encoding="utf-8"))["documents"]
-    assert not any("awards" in d["path"] for d in docs)
+    for d in docs:
+        assert "awards" not in d["path"] and "heldout" not in d["path"], d["path"]
 
 
 def test_no_junk_chunks(chunks):

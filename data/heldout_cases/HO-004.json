@@ -1,0 +1,47 @@
+{
+  "id": "HO-004",
+  "source": {
+    "court": "Punjab State Commission",
+    "judgment_date": "2023-03-22",
+    "insurer": "Oriental",
+    "file": "data/raw/heldout/Jagdish_Chander_vs_The_Oriental_Insurance_Company_Ltd_on_22_March_2023.PDF"
+  },
+  "set": "heldout",
+  "rejection_reason_as_written": "Not payable under clause 2.5 (day care treatment): intravitreal injection is not in the day-care list and is an OPD procedure",
+  "facts": {
+    "admission": "2018-06-15",
+    "discharge": "2018-06-16",
+    "hours_in_hospital": null,
+    "diagnosis": "Eye disease threatening vision; patient aged 76, diabetic, heart disease, hypertension",
+    "treatment_given": "Intravitreal injections in three admissions (15-16 Jun, 22-23 Jun, 18-19 Jul 2018), kept under observation overnight",
+    "doctor_advised_admission": true,
+    "amount_claimed_inr": 45000
+  },
+  "insurer_argument": "Intravitreal injection is an OPD procedure; 24-hour stay was not required",
+  "complainant_argument": "Stayed over 24 hours each time under the doctor's advice; doctor is the best judge",
+  "outcome": "allowed",
+  "amount_awarded_inr": null,
+  "deciding_factor": "Stay exceeded 24 hours and was not against the doctor's advice; insurer produced no evidence otherwise",
+  "expected": {
+    "decision": "contest",
+    "should_contest": true,
+    "partial": false,
+    "key_grounds": [
+      "stay_met_24_hours",
+      "doctor_advised_admission"
+    ],
+    "key_rules": [
+      "policy_24_hour_condition",
+      "policy_day_care_exceptions"
+    ],
+    "scored": true,
+    "exclude_reason": ""
+  },
+  "notes": "court accepted the stays were over 24 hours; dates alone in this record",
+  "checked_by_owner": false,
+  "verified_against_source": {
+    "by": "claude",
+    "date": "2026-12-14",
+    "method": "read from judgment text"
+  }
+}

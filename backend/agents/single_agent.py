@@ -7,9 +7,10 @@ import json
 from pathlib import Path
 
 from backend.core.llm import CostTracker, chat
+from backend.core.text import norm
 from backend.knowledge.search import search
 from backend.rules.stay import stay_facts
-from evals.vocab import INSURER_GROUNDS, PATIENT_GROUNDS, RULES
+from backend.core.vocab import INSURER_GROUNDS, PATIENT_GROUNDS, RULES
 
 PROMPT_FILE = Path(__file__).parent / "prompts" / "single_agent.md"
 MAX_STEPS = 10
@@ -58,24 +59,20 @@ def _system_prompt() -> str:
             .replace("{rules}", fmt(RULES)))
 
 
-def _norm(s: str) -> str:
-    return " ".join((s or "").lower().split())
-
-
 def _resolve_citation(cit: dict, seen_chunks: dict, case_text: str) -> dict:
     """Attach file/page to a chunk citation and check the quote really is in its source."""
     cit = dict(cit or {})
-    quote = _norm(cit.get("quote", ""))
+    quote = norm(cit.get("quote", ""))
     if cit.get("source") == "case" or not cit.get("chunk_id"):
         parts = [p.strip() for p in quote.split("|") if p.strip()]
-        cit.update(source="case", verified=bool(parts) and all(p in _norm(case_text) for p in parts))
+        cit.update(source="case", verified=bool(parts) and all(p in norm(case_text) for p in parts))
         return cit
     chunk = seen_chunks.get(cit["chunk_id"])
     if not chunk:
         cit.update(verified=False, problem="chunk_id was not in any search result")
         return cit
     cit.update(file=chunk["path"], page=chunk["page"], doc_id=chunk["doc_id"],
-               verified=bool(quote) and quote in _norm(chunk["text"]))
+               verified=bool(quote) and quote in norm(chunk["text"]))
     return cit
 
 
@@ -115,23 +112,46 @@ def validate(answer: dict, case_input: dict) -> list[str]:
     for r in answer.get("rules", []):
         if r.get("rule") not in RULES:
             problems.append(f"'{r.get('rule')}' is not an allowed rule name; use one from the list exactly.")
-    for g in answer.get("grounds", []):
-        if not g["citation"].get("verified"):
-            problems.append(f"The quote for ground '{g['ground']}' was not found word for word in its source "
-                            f"({g['citation'].get('problem') or 'copy it exactly'}).")
+    grounds = answer.get("grounds", [])
+    for g in grounds:
+        if not g.get("citation", {}).get("verified"):
+            problems.append(f"The quote for ground '{g.get('ground')}' was not found word for word in its "
+                            f"source ({g.get('citation', {}).get('problem') or 'copy it exactly'}).")
+    names = {g.get("ground") for g in grounds}
+    if not grounds:
+        problems.append("Give 1 to 4 grounds, each with a citation.")
+    elif answer.get("decision") == "contest" and not names & set(PATIENT_GROUNDS):
+        problems.append("Decision is 'contest' but no ground supports contesting; add one, or change the decision.")
+    elif answer.get("decision") == "accept" and not names & set(INSURER_GROUNDS):
+        problems.append("Decision is 'accept' but no ground supports the insurer; add one, or change the decision.")
     rules = answer.get("rules", [])
     if not rules:
         problems.append("List at least one rule, each with a quote from a search result.")
     for r in rules:
-        c = r.get("citation", {})
+        c = r.get("citation") or {}
         if c.get("source") == "case" or not c.get("verified"):
             problems.append(f"Rule '{r.get('rule')}' needs an exact quote from a search result "
                             "(policy or regulation text), with its chunk_id.")
     f = case_input.get("facts", {})
     stay = stay_facts(f.get("admission"), f.get("discharge"), f.get("hours_in_hospital"))
-    if any(g["ground"] == "stay_met_24_hours" for g in answer.get("grounds", [])) and stay["met_24h"] is not True:
+    if "stay_met_24_hours" in names and stay["met_24h"] is not True:
         problems.append(f"'stay_met_24_hours' is not supported: {stay['text']}.")
     return problems
+
+
+def _items(value, key: str) -> list[dict]:
+    """Model output is untrusted: turn grounds/rules into dicts with a name and a citation dict.
+    A bare string becomes {key: string}; anything else unusable is dropped (validation reports it)."""
+    out = []
+    for item in value if isinstance(value, list) else []:
+        if isinstance(item, str):
+            item = {key: item}
+        if not isinstance(item, dict):
+            continue
+        item = {**item, key: str(item.get(key) or ""),
+                "citation": item.get("citation") if isinstance(item.get("citation"), dict) else {}}
+        out.append(item)
+    return out
 
 
 def _tool_call_dict(tc) -> dict:
@@ -169,11 +189,13 @@ def run(case_input: dict, chat_fn=chat, search_fn=search, tier: str = "fast") ->
                 args = json.loads(tc.function.arguments or "{}")
             except json.JSONDecodeError:
                 args = {}
+            if not isinstance(args, dict):
+                args = {}
             if name == "submit_assessment":
-                grounds = [{**g, "citation": _resolve_citation(g.get("citation"), seen, case_text)}
-                           for g in args.get("grounds", [])]
-                rules = [{**r, "citation": _resolve_citation(r.get("citation"), seen, case_text)}
-                         for r in args.get("rules", []) if isinstance(r, dict)]
+                grounds = [{**g, "citation": _resolve_citation(g["citation"], seen, case_text)}
+                           for g in _items(args.get("grounds"), "ground")]
+                rules = [{**r, "citation": _resolve_citation(r["citation"], seen, case_text)}
+                         for r in _items(args.get("rules"), "rule")]
                 answer = {"decision": args.get("decision"), "grounds": grounds, "rules": rules}
                 problems = validate(answer, case_input)
                 if problems and resubmits < MAX_RESUBMITS:
@@ -187,7 +209,7 @@ def run(case_input: dict, chat_fn=chat, search_fn=search, tier: str = "fast") ->
                         "confidence": args.get("confidence"), "grounds": grounds,
                         "rules": rules, "resubmits": resubmits, "unresolved_problems": problems,
                         "trace": trace, "cost_usd": round(tracker.spent_usd, 5), "steps": step + 1,
-                        "models": sorted(set(getattr(tracker, "models", [])))}
+                        "models": sorted(set(tracker.models))}
             if name == "search_policy_and_rules":
                 kinds = {"policy": ("policy",), "regulation": ("regulation", "order")}.get(args.get("source"))
                 hits = search_fn(args.get("query", ""), k=5, kinds=kinds)

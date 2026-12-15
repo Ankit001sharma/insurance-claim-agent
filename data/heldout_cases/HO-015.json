@@ -1,0 +1,47 @@
+{
+  "id": "HO-015",
+  "source": {
+    "court": "National Commission (NCDRC)",
+    "judgment_date": "2024-11-14",
+    "insurer": "New India",
+    "file": "data/raw/heldout/Vishal_Dhupar_vs_New_India_Assurance_Co_Ltd_on_14_November_2024 (1).PDF"
+  },
+  "set": "heldout",
+  "rejection_reason_as_written": "Exclusion: Sandostatin injection is a growth hormone prescription, a non-listed day care procedure; hospitalisation under 24 hours",
+  "facts": {
+    "admission": null,
+    "discharge": null,
+    "hours_in_hospital": null,
+    "diagnosis": "Stage IV neuroendocrine cancer",
+    "treatment_given": "Sandostatin injection as chemotherapy every 28 days at a cancer institute, day procedure",
+    "doctor_advised_admission": true,
+    "amount_claimed_inr": 102867
+  },
+  "insurer_argument": "Not treatment but a hormone prescription; not a listed day care procedure; under 24 hours",
+  "complainant_argument": "It is chemotherapy prescribed for cancer",
+  "outcome": "allowed",
+  "amount_awarded_inr": null,
+  "deciding_factor": "Rejection had no specific medical opinion; policy's hospitalisation definition covers a stay needed for medical management; read in favour of the insured",
+  "expected": {
+    "decision": "contest",
+    "should_contest": true,
+    "partial": false,
+    "key_grounds": [
+      "active_treatment_given",
+      "insurer_gave_no_medical_opinion"
+    ],
+    "key_rules": [
+      "policy_day_care_exceptions",
+      "policy_24_hour_condition"
+    ],
+    "scored": true,
+    "exclude_reason": ""
+  },
+  "notes": "",
+  "checked_by_owner": false,
+  "verified_against_source": {
+    "by": "claude",
+    "date": "2026-12-14",
+    "method": "read from judgment text"
+  }
+}

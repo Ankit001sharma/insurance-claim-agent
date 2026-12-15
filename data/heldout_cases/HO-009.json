@@ -1,0 +1,46 @@
+{
+  "id": "HO-009",
+  "source": {
+    "court": "Delhi State Commission",
+    "judgment_date": "2021-11-23",
+    "insurer": "New India",
+    "file": "data/raw/heldout/New_India_Assu_Co_Ltd_vs_Surender_Kumar_Anr_on_23_November_2021.PDF"
+  },
+  "set": "heldout",
+  "rejection_reason_as_written": "Three days' hospitalisation not necessary: injury could be managed on day care / OPD basis",
+  "facts": {
+    "admission": "2010-12-30",
+    "discharge": "2011-01-02",
+    "hours_in_hospital": null,
+    "diagnosis": "Haemarthrosis with soft tissue injury, right knee",
+    "treatment_given": "Hospital treatment for 3 days",
+    "doctor_advised_admission": null,
+    "amount_claimed_inr": 32808
+  },
+  "insurer_argument": "Injury curable within one day; 3-day bill obtained falsely",
+  "complainant_argument": "Treated for 3 days; all bills and documents provided",
+  "outcome": "allowed",
+  "amount_awarded_inr": null,
+  "deciding_factor": "Insurer not justified; documents supported the stay",
+  "expected": {
+    "decision": "contest",
+    "should_contest": true,
+    "partial": false,
+    "key_grounds": [
+      "stay_met_24_hours",
+      "active_treatment_given"
+    ],
+    "key_rules": [
+      "policy_medical_advice_requirement"
+    ],
+    "scored": true,
+    "exclude_reason": ""
+  },
+  "notes": "insurer's appeal dismissed; reasoning in the judgment is brief",
+  "checked_by_owner": false,
+  "verified_against_source": {
+    "by": "claude",
+    "date": "2026-12-14",
+    "method": "read from judgment text"
+  }
+}

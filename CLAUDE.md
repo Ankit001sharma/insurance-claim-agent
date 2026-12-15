@@ -30,6 +30,10 @@ Case manager, Policy, Medical evidence, Regulation, Advocate, Insurer (devil's a
 - Start each session by reading PROGRESS.md; end it by updating PROGRESS.md.
 
 ## Stack
-Python 3.12, FastAPI, LangGraph, Postgres + pgvector (Docker), LiteLLM (model switching),
-Gemini models to start (Mistral dropped its free tier; Claude to be compared in week 6), Langfuse tracing, Next.js frontend (weeks 9-10).
+Python 3.12, LiteLLM (model switching), Gemini Flash-Lite on the free tier (Mistral's free API needs a
+subscription on this account; Claude to be compared in week 6), pypdf, plain-Python search (BM25 +
+embeddings). Planned: LangGraph (week 3), Langfuse tracing, FastAPI, Postgres + pgvector, Next.js
+frontend (weeks 9-10).
+Vocabulary of grounds and rules: backend/core/vocab.py (agents and evals both use it).
+Test sets: data/cases (dev, used while building), data/heldout_cases (held-out, never tune on it).
 Hosting: its own new Google Cloud project (not shared with MecroTech projects).

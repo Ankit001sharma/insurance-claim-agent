@@ -2,17 +2,17 @@
 from evals.cases import load_cases, system_input
 from evals.run_eval import run
 from evals.scorer import check_citation, score_case
-from evals.vocab import ALL_GROUNDS, RULES
+from backend.core.vocab import ALL_GROUNDS, RULES
 
 
 def test_expected_answers_use_known_terms():
-    for c in load_cases():
+    for c in load_cases() + load_cases(which="heldout"):
         assert set(c["expected"]["key_grounds"]) <= set(ALL_GROUNDS), c["id"]
         assert set(c["expected"]["key_rules"]) <= set(RULES), c["id"]
 
 
 def test_system_input_hides_answers():
-    for c in load_cases():
+    for c in load_cases() + load_cases(which="heldout"):
         view = str(system_input(c)).lower()
         for hidden in ("outcome", "deciding_factor", "amount_awarded", "expected", "notes"):
             assert hidden not in system_input(c), (c["id"], hidden)

@@ -21,17 +21,26 @@ def stay_facts(admission: str | None, discharge: str | None, hours_given=None) -
                 "text": f"{h:g} hours in hospital (recorded)"}
     a, a_time = _parse(admission)
     d, d_time = _parse(discharge)
+    if a and d and d.date() < a.date():
+        return {"hours": None, "known": False, "met_24h": None,
+                "text": "discharge date is before admission date: the dates look wrong, check the records"}
     if a and d and a_time and d_time:
         h = round((d - a).total_seconds() / 3600, 1)
+        if h < 0:
+            return {"hours": None, "known": False, "met_24h": None,
+                    "text": "discharge time is before admission time: the times look wrong, check the records"}
         return {"hours": h, "known": True, "met_24h": h >= 24,
                 "text": f"{h:g} hours in hospital (calculated from admission and discharge times)"}
     if a and d:
         days = (d.date() - a.date()).days
+        if days == 0:
+            return {"hours": None, "known": False, "met_24h": False,
+                    "text": "admitted and discharged the same day: under 24 hours in hospital"}
         if days >= 2:
             return {"hours": None, "known": False, "met_24h": True,
                     "text": f"{days} calendar days apart; at least 24 hours in hospital (times not recorded)"}
         return {"hours": None, "known": False, "met_24h": None,
-                "text": f"{days} calendar day(s) apart and times not recorded: "
+                "text": "discharged the next day and times not recorded: "
                         "whether the stay reached 24 hours CANNOT be confirmed"}
     return {"hours": None, "known": False, "met_24h": None,
             "text": "admission and discharge times not both recorded: length of stay unknown"}

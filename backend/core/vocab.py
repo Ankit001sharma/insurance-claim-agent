@@ -1,6 +1,7 @@
-"""Fixed vocabulary for grounds and rules, so system output can be scored exactly.
+"""Fixed vocabulary for grounds and rules.
 
-Agents must choose grounds from these lists (they can add free-text detail separately).
+The agents must choose from these lists, and the evals score against them, so both import from here.
+(It lives in backend/, not evals/, so the application never depends on its tests.)
 """
 
 # Grounds that support contesting the rejection

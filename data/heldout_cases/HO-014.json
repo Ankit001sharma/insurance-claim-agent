@@ -1,0 +1,47 @@
+{
+  "id": "HO-014",
+  "source": {
+    "court": "Punjab State Commission",
+    "judgment_date": "2023-05-17",
+    "insurer": "United India",
+    "file": "data/raw/heldout/United_India_Insurance_Company_Limited_vs_M_P_Singh_And_Others_on_17_May_2023.PDF"
+  },
+  "set": "heldout",
+  "rejection_reason_as_written": "Lucentis injection not covered; routine OPD; 24-hour hospitalisation not required",
+  "facts": {
+    "admission": null,
+    "discharge": null,
+    "hours_in_hospital": null,
+    "diagnosis": "Eye disease (wife of complainant)",
+    "treatment_given": "Intravitreal Lucentis injections as indoor patient, on eye surgeon's advice (4 injections)",
+    "doctor_advised_admission": true,
+    "amount_claimed_inr": 120000
+  },
+  "insurer_argument": "Routine OPD procedure; no 24-hour stay",
+  "complainant_argument": "Admitted as indoor patient on the surgeon's advice",
+  "outcome": "allowed",
+  "amount_awarded_inr": null,
+  "deciding_factor": "Insurer produced no medical evidence to rebut the complainant's records and the expert view that these injections are a surgical procedure",
+  "expected": {
+    "decision": "contest",
+    "should_contest": true,
+    "partial": false,
+    "key_grounds": [
+      "procedure_needs_operation_theatre",
+      "insurer_gave_no_medical_opinion"
+    ],
+    "key_rules": [
+      "policy_day_care_exceptions",
+      "policy_opd_exclusion"
+    ],
+    "scored": true,
+    "exclude_reason": ""
+  },
+  "notes": "insurer's appeal dismissed",
+  "checked_by_owner": false,
+  "verified_against_source": {
+    "by": "claude",
+    "date": "2026-12-14",
+    "method": "read from judgment text"
+  }
+}

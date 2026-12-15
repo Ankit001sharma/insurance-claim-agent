@@ -1,0 +1,46 @@
+{
+  "id": "HO-006",
+  "source": {
+    "court": "Kerala State Commission",
+    "judgment_date": "2024-02-28",
+    "insurer": "Bajaj Allianz (via TPA)",
+    "file": "data/raw/heldout/N_Kavirajan_vs_E_Meditek_Tpa_Service_Ltd_on_28_February_2024.PDF"
+  },
+  "set": "heldout",
+  "rejection_reason_as_written": "Exclusion 4.10: no treatment or investigative procedure that supports the need for hospitalisation",
+  "facts": {
+    "admission": "2013-07-19",
+    "discharge": "2013-08-05",
+    "hours_in_hospital": null,
+    "diagnosis": "Not stated in summary",
+    "treatment_given": "In-patient Ayurveda treatment at an Ayurveda hospital for 18 days",
+    "doctor_advised_admission": null,
+    "amount_claimed_inr": 23256
+  },
+  "insurer_argument": "No treatment that needed hospitalisation",
+  "complainant_argument": "Was treated as an in-patient",
+  "outcome": "allowed",
+  "amount_awarded_inr": null,
+  "deciding_factor": "Claim payable under the policy; TPA wrongly repudiated",
+  "expected": {
+    "decision": "contest",
+    "should_contest": true,
+    "partial": false,
+    "key_grounds": [
+      "active_treatment_given",
+      "stay_met_24_hours"
+    ],
+    "key_rules": [
+      "policy_diagnostic_exclusion"
+    ],
+    "scored": true,
+    "exclude_reason": ""
+  },
+  "notes": "companion case V Vimalabhai has the same facts and is not used",
+  "checked_by_owner": false,
+  "verified_against_source": {
+    "by": "claude",
+    "date": "2026-12-14",
+    "method": "read from judgment text"
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "id": "HO-003",
+  "source": {
+    "court": "West Bengal State Commission",
+    "judgment_date": "2020-01-24",
+    "insurer": "National",
+    "file": "data/raw/heldout/Mr_Subrata_Kimar_Kundu_vs_National_Insurance_Co_Ltd_on_24_January_2020.PDF"
+  },
+  "set": "heldout",
+  "rejection_reason_as_written": "Clause 4.19: patient admitted for investigation purpose only",
+  "facts": {
+    "admission": null,
+    "discharge": null,
+    "hours_in_hospital": null,
+    "diagnosis": "",
+    "treatment_given": "Admitted for investigations",
+    "doctor_advised_admission": true,
+    "amount_claimed_inr": 31209
+  },
+  "insurer_argument": "Admission was only for investigation",
+  "complainant_argument": "Admitted on the treating doctor's advice",
+  "outcome": "allowed",
+  "amount_awarded_inr": null,
+  "deciding_factor": "Admitted on doctor's advice; insurer had no expert opinion that it could be done as OPD",
+  "expected": {
+    "decision": "contest",
+    "should_contest": true,
+    "partial": false,
+    "key_grounds": [
+      "doctor_advised_admission",
+      "insurer_gave_no_medical_opinion"
+    ],
+    "key_rules": [
+      "policy_diagnostic_exclusion",
+      "policy_medical_advice_requirement"
+    ],
+    "scored": true,
+    "exclude_reason": ""
+  },
+  "notes": "appeal was only about the amount; the finding for the patient on the rejection was upheld",
+  "checked_by_owner": false,
+  "verified_against_source": {
+    "by": "claude",
+    "date": "2026-12-14",
+    "method": "read from judgment text"
+  }
+}
