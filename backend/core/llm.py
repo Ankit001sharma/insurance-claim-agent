@@ -13,6 +13,7 @@ import re
 import time
 
 from backend.core.config import settings  # first: loads .env and sets LiteLLM environment options
+from backend.core.tracing import span
 
 import litellm
 from litellm import completion, completion_cost
@@ -66,6 +67,9 @@ def chat(messages: list[dict], tools: list[dict] | None = None, tier: str = "fas
         kwargs.setdefault("reasoning_effort", "low")
     if tools:
         kwargs["tools"] = tools
+    # Lowest randomness by default, so a re-run of the same case gives (nearly) the same answer and
+    # score changes reflect our changes, not chance.
+    kwargs.setdefault("temperature", 0)
 
     last_error = None
     for name in [model, *settings.fallback_models]:
@@ -98,8 +102,26 @@ def chat(messages: list[dict], tools: list[dict] | None = None, tier: str = "fas
                 cost = completion_cost(completion_response=response) or 0.0
             except Exception:
                 cost = 0.0  # price unknown to LiteLLM
+            message = response.choices[0].message
+            _record(name, messages, message, response, cost)
             if tracker:
                 tracker.models.append(name)
                 tracker.add(cost)
-            return response.choices[0].message
+            return message
     raise last_error
+
+
+def _record(model: str, messages: list[dict], message, response, cost: float) -> None:
+    """Log one model call to Langfuse (if on): the last few messages in, the reply out, tokens, cost."""
+    try:
+        usage = getattr(response, "usage", None)
+        calls = [{"tool": tc.function.name, "arguments": tc.function.arguments}
+                 for tc in (getattr(message, "tool_calls", None) or [])]
+        with span("llm call", as_type="generation", model=model,
+                  input=messages[-4:] if len(messages) > 4 else messages,
+                  metadata={"messages_in_conversation": len(messages)}) as g:
+            g.update(output={"text": message.content, "tool_calls": calls} if calls else message.content,
+                     usage_details={"input": usage.prompt_tokens, "output": usage.completion_tokens} if usage else None,
+                     cost_details={"total": cost})
+    except Exception:
+        pass  # tracing must never break a case

@@ -27,10 +27,30 @@ def always_accept(inp: dict) -> dict:
 
 def single_agent(inp: dict) -> dict:
     from backend.agents.single_agent import run as run_agent
-    return run_agent(inp)
+    from backend.core.tracing import case_trace, flush
+    with case_trace(inp.get("id", "case"), system="single_agent") as root:
+        answer = run_agent(inp)
+        root.update(output={"decision": answer.get("decision")})
+    flush()
+    return answer
 
 
-SYSTEMS = {"always_contest": always_contest, "always_accept": always_accept, "single_agent": single_agent}
+def team(inp: dict) -> dict:
+    from backend.graph.team import run as run_team
+    return run_team(inp)
+
+
+SYSTEMS = {"always_contest": always_contest, "always_accept": always_accept,
+           "single_agent": single_agent, "team": team}
+
+
+MAX_NETWORK_FAILURES = 3
+NETWORK_ERRORS = ("apiconnectionerror", "errno 11001", "getaddrinfo", "name resolution",
+                  "connection refused", "connecterror", "network is unreachable")
+
+
+def _is_network_error(error: str) -> bool:
+    return any(w in error.lower() for w in NETWORK_ERRORS)
 
 
 def _oracle(case: dict) -> dict:  # reads the answers: only for testing the scorer itself
@@ -57,6 +77,7 @@ def run(system_name: str, limit: int | None = None, resume: bool = False, only: 
         work_dir.mkdir()
 
     results, scores = [], []
+    network_failures = 0          # consecutive cases that failed because the API could not be reached
     for n, case in enumerate(cases, 1):
         saved = work_dir / f"{case['id']}.json"
         previous_result = json.loads(saved.read_text(encoding="utf-8")) if saved.exists() else None
@@ -79,6 +100,11 @@ def run(system_name: str, limit: int | None = None, resume: bool = False, only: 
         print(f"[{n}/{len(cases)}] {mark}{case['id']}: got {answer.get('decision')}, "
               f"expected {case['expected']['decision']}" + (f"  [{models}]" if models else "")
               + (f"  ERROR {error[:80]}" if error else ""))
+        network_failures = network_failures + 1 if error and _is_network_error(error) else 0
+        if network_failures >= MAX_NETWORK_FAILURES:
+            print(f"\nSTOPPED: {network_failures} cases in a row could not reach the API "
+                  "(internet down or provider unreachable). Fix the connection, then run again with --resume.")
+            break
 
     summary = summarise(scores)
     summary["errors"] = sum(1 for r in results if r["error"])

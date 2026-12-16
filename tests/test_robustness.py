@@ -31,10 +31,19 @@ def test_budget_cap_stops_without_trying_fallback(monkeypatch):
 def test_rate_limit_waits_then_retries_same_model(monkeypatch):
     calls = []
 
+    class FakeRateLimit(llm.RateLimitError):
+        """Real LiteLLM's RateLimitError needs provider/model arguments; this stand-in only needs a message."""
+        def __init__(self, message):
+            Exception.__init__(self, message)
+            self.message = message
+
+        def __str__(self):
+            return self.message
+
     def fake_completion(model, **k):
         calls.append(model)
         if len(calls) == 1:
-            raise llm.RateLimitError("per minute limit; Please retry in 0.0s")
+            raise FakeRateLimit("per minute limit; Please retry in 0.0s")
         return NS(choices=[NS(message=NS(content="ok", tool_calls=None))])
     monkeypatch.setattr(llm, "settings", NS(model_fast="gemini/a", model_strong="gemini/a",
                                             fallback_models=("gemini/b",)))
@@ -146,3 +155,17 @@ def test_index_built_by_other_model_is_not_used(monkeypatch, tmp_path):
         assert search_mod._index()[2] is None
     finally:
         search_mod._index.cache_clear()
+
+
+# ---------- runner stops early when the API cannot be reached ----------
+def test_runner_stops_after_repeated_network_errors(monkeypatch, tmp_path):
+    import evals.run_eval as run_eval
+    tried = []
+
+    def offline(inp):
+        tried.append(inp["id"])
+        raise RuntimeError("litellm.APIConnectionError: GeminiException - [Errno 11001] getaddrinfo failed")
+    monkeypatch.setattr(run_eval, "RUNS_DIR", tmp_path)
+    monkeypatch.setitem(run_eval.SYSTEMS, "offline", offline)
+    run_eval.run("offline", limit=10)
+    assert len(tried) == run_eval.MAX_NETWORK_FAILURES      # stopped, did not try all 10

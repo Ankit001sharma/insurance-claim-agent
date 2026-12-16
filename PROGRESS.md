@@ -78,6 +78,12 @@ Session 2 done (cleanup):
 - [x] C17 .env.example, config defaults, README, CLAUDE.md, scorer docstring, check_setup updated
 - [x] C18 duplicate judgments -> _to_delete/duplicate-judgments; 6 unused judgments -> data/raw/heldout/not_used; a personal resume found in data/raw/heldout moved to _to_delete/personal (never committed) To discuss: B9 (2025 Star policy as reference wording for 2010 cases), B10 (some dev inputs echo the Ombudsman's reasoning), B11 (no partial-win metric; errors counted as wrong).
 
+## 15 Dec evening
+- Held-out re-run after the burden-of-proof prompt (report 20261215-180351): still 66.7%; 2 fixed (HO-001, HO-005), 2 broke (HO-002, HO-013). No measurable effect; run-to-run randomness of Flash-Lite is as large as the change. HO-007: model states the doctor advised admission and still accepts.
+- Dev run of 15 Dec failed completely: internet/DNS down (Errno 11001), not a code bug. Re-run with --resume.
+- Fixes: runner stops after 3 cases in a row cannot reach the API; temperature 0 for agent calls (repeatable scores); test for rate-limit retry made compatible with real LiteLLM.
+- Conclusion: more prompt tuning on Flash-Lite is not worth it. Next: week 3 multi-agent (debate + verifier), and/or a stronger model for the decision.
+
 ## Log
 - 14 Dec: first full run 79.2%. Fixes: required document citations, self-correction loop, stay hours by code.
 - 11 Dec: repo created (github.com/Ankit001sharma/insurance-claim-agent). Source files renamed. Day 6 done.
