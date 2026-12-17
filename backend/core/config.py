@@ -44,3 +44,9 @@ class Settings:
 
 
 settings = Settings()
+
+
+def flag(name: str) -> bool:
+    """An on/off switch from .env (1/true/yes), read when asked so tests can change it:
+    AGENTS_FAKE (no model calls), ALLOW_SIMULATED_TODAY (honour the X-Simulated-Today header)."""
+    return os.getenv(name, "").strip().lower() in ("1", "true", "yes")

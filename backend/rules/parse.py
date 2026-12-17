@@ -1,6 +1,7 @@
 """Reading dates and rupee amounts out of letter text, by plain code (never by the model).
 
     parse_date("3rd January 2025")  -> date(2025, 1, 3)      (None if it is not a clear date)
+    date_text("Dated 3rd January 2025.") -> "3rd January 2025"
     parse_amounts("Rs. 30,000/- only") -> [30000.0]
 Indian letters write numeric dates day first: 03/01/2025 is 3 January 2025.
 """
@@ -16,6 +17,15 @@ _DATE_PATTERNS = [   # (regex, order of the groups: d=day, m=month, y=year)
     (rf"\b(\d{{1,2}})(?:st|nd|rd|th)?\s+(?:of\s+)?{_MONTH},?\s+(\d{{4}})\b", "dMy"),
     (rf"\b{_MONTH}\s+(\d{{1,2}})(?:st|nd|rd|th)?,?\s+(\d{{4}})\b", "Mdy"),
 ]
+
+
+def date_text(text: str | None) -> str | None:
+    """The words parse_date reads its date from, exactly as written (None if there are none)."""
+    for pattern, _ in _DATE_PATTERNS:
+        m = re.search(pattern, text or "", re.I)
+        if m:
+            return m.group(0)
+    return None
 
 
 def parse_date(text: str | None) -> date | None:

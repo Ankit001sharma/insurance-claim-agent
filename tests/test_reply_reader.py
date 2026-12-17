@@ -1,12 +1,11 @@
 """Reply reader and the date/amount parsers, with scripted fake models (no API calls)."""
-import json
 from datetime import date
-from types import SimpleNamespace as NS
 
 import pytest
 
 from backend.agents.reply_reader import read_reply
 from backend.rules.parse import parse_amounts, parse_date
+from tests.fakes import always, text_only
 
 CASE = {"id": "T-1", "insurer": "Star Health", "rejection_reason_as_written": "Hospitalisation not justified",
         "facts": {"admission": "2025-01-03", "discharge": "2025-01-05", "amount_claimed_inr": 48500}}
@@ -19,8 +18,7 @@ at bimalokpal.chennai@cioins.co.in."""
 
 
 def _model(args):
-    return lambda messages, tools=None, tier="fast", tracker=None: NS(content=None, tool_calls=[
-        NS(id="c1", function=NS(name="submit_reading", arguments=json.dumps(args)))])
+    return always("submit_reading", args)
 
 
 GOOD = {"outcome": "partly", "amount_offered_inr": 30000, "amount_quote": "Rs. 30,000/-",
@@ -90,6 +88,5 @@ def test_ombudsman_details_checked_against_the_letter():
 def test_unclear_outcome_and_no_tool_call():
     r = read_reply(REPLY, CASE, chat_fn=_model({**GOOD, "outcome": "maybe"}))
     assert r["outcome"] == "unclear" and r["proposed_event"]["outcome"] is None
-    silent = lambda messages, tools=None, tier="fast", tracker=None: NS(content="I think it is rejected", tool_calls=None)
-    r = read_reply(REPLY, CASE, chat_fn=silent)
+    r = read_reply(REPLY, CASE, chat_fn=text_only("I think it is rejected"))
     assert r["outcome"] == "unclear" and r["reasons"] == [] and r["proposed_event"]["on"] is None

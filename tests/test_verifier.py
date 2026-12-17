@@ -1,10 +1,8 @@
 """Verifier agent and the new scores, with scripted fake models (no API calls)."""
-import json
-from types import SimpleNamespace as NS
-
 from backend.agents import verifier
 from backend.agents.single_agent import render_case
 from evals.scorer import score_case, summarise
+from tests.fakes import always
 
 CASE = {"id": "T-1", "insurer": "X", "rejection_reason_as_written": "evaluation only",
         "facts": {"admission": "2024-01-01", "discharge": "2024-01-03", "treatment_given": "IV antibiotics",
@@ -18,8 +16,7 @@ ANSWER = {"decision": "accept", "summary": "tests only",
 
 
 def _reply(args):
-    return lambda messages, tools=None, tier="fast", tracker=None: NS(
-        content=None, tool_calls=[NS(id="c1", function=NS(name="submit_checks", arguments=json.dumps(args)))])
+    return always("submit_checks", args)
 
 
 def test_unsupported_quote_and_ignored_record_become_notes_for_the_judge():

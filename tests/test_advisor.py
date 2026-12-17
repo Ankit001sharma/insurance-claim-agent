@@ -1,10 +1,9 @@
 """Escalation advisor with scripted fake models (no API calls)."""
-import json
 from datetime import date
-from types import SimpleNamespace as NS
 
 from backend.agents import advisor
 from backend.rules.deadlines import assess
+from tests import fakes
 
 EVENTS = [{"kind": "rejection_received", "on": "2025-03-01"}, {"kind": "complaint_sent", "on": "2025-03-06"},
           {"kind": "insurer_reply", "on": "2025-03-18", "outcome": "partly", "ombudsman_details_given": True,
@@ -17,15 +16,7 @@ READING = {"outcome": "partly", "reasons": [{"reason": "OPD possible",
 
 
 def scripted(*submissions):
-    seen = []
-
-    def fake(messages, tools=None, tier="fast", tracker=None):
-        seen.append(messages)
-        args = submissions[min(len(seen), len(submissions)) - 1]
-        return NS(content=None, tool_calls=[NS(id=f"c{len(seen)}", function=NS(name="submit_advice",
-                                                                               arguments=json.dumps(args)))])
-    fake.seen = seen
-    return fake
+    return fakes.scripted("submit_advice", *submissions)
 
 
 GOOD = {"explanation": "The insurer offered part of the claim.",

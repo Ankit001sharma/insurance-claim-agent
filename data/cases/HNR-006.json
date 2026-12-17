@@ -21,7 +21,7 @@
     "doctor_advised_admission": true,
     "amount_claimed_inr": null
   },
-  "insurer_argument": "OPD treatment per internal circular (not produced)",
+  "insurer_argument": "OPD treatment per internal circular",
   "complainant_argument": "Surgical eye process in OT on surgeon's advice; doctor certified not an OPD procedure",
   "outcome": "allowed",
   "amount_awarded_inr": null,

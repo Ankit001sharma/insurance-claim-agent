@@ -22,7 +22,7 @@
     "amount_claimed_inr": null
   },
   "insurer_argument": "Stay was under 24 hours",
-  "complainant_argument": "Surgical eye procedure in OT; doctor certified it was not an OPD procedure; technology made 24h stay unnecessary",
+  "complainant_argument": "Surgical eye procedure in OT; doctor's certificate says it was not an OPD procedure and that, due to advances in medical technology, 24 hours in hospital were not required",
   "outcome": "allowed",
   "amount_awarded_inr": null,
   "deciding_factor": "Doctor's certificate that the procedure was surgical, not OPD; advancement of medical technology",

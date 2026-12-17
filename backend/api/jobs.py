@@ -1,0 +1,70 @@
+"""Assessments run in the background, one at a time (the model's rate limit is global).
+
+    submit_assessment("CF-0001")   # queued -> running (steps written to the store) -> done | failed
+
+When it finishes, the case is opened in the lifecycle (deadlines, drafts, advice) with the team's
+answer, so the team is not run twice. AGENTS_FAKE=1: canned answer and fake steps, no model calls.
+"""
+import contextvars
+import time
+from concurrent.futures import Future, ThreadPoolExecutor
+
+from backend import store
+from backend.core.config import flag
+from backend.graph import lifecycle
+
+_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="assessment")
+FAKE_STEP_SECONDS = 0.5      # tests set 0
+
+
+def submit_assessment(case_id: str) -> Future:
+    """Queue the assessment. The worker sees the request's simulated date (contextvars are copied)."""
+    store.set_job(case_id, "queued")
+    return _pool.submit(contextvars.copy_context().run, run_assessment, case_id)
+
+
+def _fake_team(case_input: dict, on_step) -> dict:
+    from backend.agents.fake import canned_assessment
+    answer = canned_assessment(case_input)
+    for step in answer["team_log"]:
+        time.sleep(FAKE_STEP_SECONDS)
+        on_step(step)
+    return answer
+
+
+def _opened(case_id: str) -> bool:
+    try:
+        lifecycle.status(case_id)
+        return True
+    except KeyError:
+        return False
+
+
+def run_assessment(case_id: str) -> None:
+    case = store.get_case(case_id)
+    if case is None:
+        return
+    try:
+        store.clear_progress(case_id)
+        store.set_job(case_id, "running")
+        case_input = case["case_input"]
+
+        def on_step(step: dict) -> None:
+            store.add_progress(case_id, step.get("agent", "?"), step.get("did", ""),
+                               {k: v for k, v in step.items() if k not in ("agent", "did")})
+
+        if flag("AGENTS_FAKE"):
+            answer = _fake_team(case_input, on_step)
+        else:
+            from backend.graph.team import run_streaming
+            answer = run_streaming(case_input, on_step)
+        store.save_assessment(case_id, answer)
+        if not _opened(case_id):
+            events = ([{"kind": "rejection_received", "on": case["rejection_date"]}]
+                      if case.get("rejection_date") else [])
+            lifecycle.open_case(case_id, case_input, (case_input.get("facts") or {}).get("amount_claimed_inr"),
+                                events=events, assessment=answer)
+        store.add_progress(case_id, "case_manager", "assessment finished; deadlines and next steps worked out")
+        store.set_job(case_id, "done")
+    except Exception as e:  # noqa: BLE001 - any failure is shown to the user, who can retry
+        store.set_job(case_id, "failed", f"{type(e).__name__}: {e}")

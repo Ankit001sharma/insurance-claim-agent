@@ -1,13 +1,11 @@
 """Drafter with scripted fake models (no API calls)."""
-import json
-from types import SimpleNamespace as NS
-
 import pytest
 
 from backend.agents import drafter
 from backend.agents.single_agent import render_case
 from backend.core.clock import set_today
 from backend.core.text import format_date, format_inr
+from tests import fakes
 
 CASE = {"id": "T-1", "insurer": "Star Health", "rejection_reason_as_written": "Hospitalisation not justified",
         "facts": {"admission": "2025-01-03", "discharge": "2025-01-05", "diagnosis": "Acute gastroenteritis",
@@ -45,15 +43,7 @@ def clock():
 
 def scripted(*submissions):
     """A fake model that submits each draft in turn (the last one repeats)."""
-    seen = []
-
-    def fake(messages, tools=None, tier="fast", tracker=None):
-        seen.append(messages)
-        args = submissions[min(len(seen), len(submissions)) - 1]
-        return NS(content=None, tool_calls=[NS(id=f"c{len(seen)}", function=NS(
-            name="submit_draft", arguments=json.dumps(args)))])
-    fake.seen = seen
-    return fake
+    return fakes.scripted("submit_draft", *submissions)
 
 
 def _draft(kind, fake, assessment=ASSESSMENT, events=EVENTS):

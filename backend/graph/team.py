@@ -106,7 +106,7 @@ def rebuttal(cf: CaseFile, chat_fn=None) -> dict:
                                      f"insurer concedes {insurer_reply['concedes']}")}
 
 
-def decide(cf: CaseFile, decide_fn=None) -> dict:
+def decide(cf: CaseFile, decide_fn=None, chat_fn=None, search_fn=None) -> dict:
     """The judge: the single agent's loop, given the research briefing and the debate."""
     rebuttals = cf.get("rebuttals") or {}
     notes = ""
@@ -123,7 +123,8 @@ def decide(cf: CaseFile, decide_fn=None) -> dict:
     if decide_fn:
         answer = decide_fn(cf["case_input"])
     else:
-        answer = single_agent.run(cf["case_input"], briefing=briefing, known_chunks=_known(cf))
+        kw = {k: v for k, v in (("chat_fn", chat_fn), ("search_fn", search_fn)) if v}
+        answer = single_agent.run(cf["case_input"], briefing=briefing, known_chunks=_known(cf), **kw)
     rounds = cf.get("decide_rounds", 0) + 1
     return {"assessment": answer, "decide_rounds": rounds,
             "cost_usd": cf.get("cost_usd", 0.0) + (answer.get("cost_usd") or 0.0),
@@ -170,7 +171,7 @@ def build(decide_fn=None, chat_fn=None, search_fn=None):
     g.add_node("patient_advocate", _traced("patient_advocate", advocate("patient", chat_fn)))
     g.add_node("insurer_counsel", _traced("insurer_counsel", advocate("insurer", chat_fn)))
     g.add_node("rebuttal", _traced("rebuttal", lambda cf: rebuttal(cf, chat_fn)))
-    g.add_node("judge", _traced("judge", lambda cf: decide(cf, decide_fn)))
+    g.add_node("judge", _traced("judge", lambda cf: decide(cf, decide_fn, chat_fn, search_fn)))
     g.add_node("verify", _traced("verify", lambda cf: verify(cf, chat_fn), "evaluator"))
     g.set_entry_point("intake")
     g.add_edge("intake", "case_manager")
@@ -188,23 +189,49 @@ def build(decide_fn=None, chat_fn=None, search_fn=None):
 _GRAPH = None
 
 
+def _graph(decide_fn=None, chat_fn=None, search_fn=None):
+    global _GRAPH
+    if decide_fn or chat_fn or search_fn:
+        return build(decide_fn, chat_fn, search_fn)
+    _GRAPH = _GRAPH or build()
+    return _GRAPH
+
+
+def _answer(cf: dict) -> dict:
+    """The final case file -> the single agent's answer shape plus the team's log."""
+    answer = dict(cf.get("assessment") or {"decision": None, "grounds": [], "rules": []})
+    medical = cf.get("medical_findings") or {}
+    answer.update(cost_usd=round(cf.get("cost_usd", 0.0), 5), team_log=cf.get("log", []),
+                  verification=cf.get("verification"), judge_rounds=cf.get("decide_rounds"),
+                  evidence={"medical": {k: medical.get(k) for k in ("findings", "missing")},
+                            "policy": (cf.get("policy_findings") or {}).get("passages", [])},
+                  debate={"patient": cf.get("patient_case"), "insurer": cf.get("insurer_case"),
+                          "rebuttals": cf.get("rebuttals")},
+                  unresolved_problems=cf.get("problems") or [])
+    return answer
+
+
 def run(case_input: dict, decide_fn=None, chat_fn=None, search_fn=None) -> dict:
     """Run the team on one case. Returns the single agent's answer shape plus the team's log."""
-    global _GRAPH
-    test_doubles = decide_fn or chat_fn or search_fn
-    graph = build(decide_fn, chat_fn, search_fn) if test_doubles else (_GRAPH := _GRAPH or build())
+    return run_streaming(case_input, None, decide_fn, chat_fn, search_fn)
+
+
+def run_streaming(case_input: dict, on_step=None, decide_fn=None, chat_fn=None, search_fn=None) -> dict:
+    """Like run, but calls on_step(log_entry) for every step as soon as an agent finishes it
+    (the API writes these to the store so the UI can show them live)."""
+    graph = _graph(decide_fn, chat_fn, search_fn)
     case_id = case_input.get("id", "case")
     with case_trace(case_id, system="team") as root:
-        cf = graph.invoke(new_case_file(case_id, case_input), {"recursion_limit": 30})
-        answer = dict(cf.get("assessment") or {"decision": None, "grounds": [], "rules": []})
-        medical = cf.get("medical_findings") or {}
-        answer.update(cost_usd=round(cf.get("cost_usd", 0.0), 5), team_log=cf.get("log", []),
-                      verification=cf.get("verification"), judge_rounds=cf.get("decide_rounds"),
-                      evidence={"medical": {k: medical.get(k) for k in ("findings", "missing")},
-                                "policy": (cf.get("policy_findings") or {}).get("passages", [])},
-                      debate={"patient": cf.get("patient_case"), "insurer": cf.get("insurer_case"),
-                              "rebuttals": cf.get("rebuttals")},
-                      unresolved_problems=cf.get("problems") or [])
+        cf = {}
+        for mode, chunk in graph.stream(new_case_file(case_id, case_input), {"recursion_limit": 30},
+                                        stream_mode=["updates", "values"]):
+            if mode == "values":
+                cf = chunk
+            elif on_step:
+                for update in chunk.values():
+                    for step in (update or {}).get("log") or []:
+                        on_step(step)
+        answer = _answer(cf)
         root.update(output={"decision": answer.get("decision"), "problems": answer["unresolved_problems"]})
     flush()
     return answer

@@ -19,20 +19,18 @@ import json
 import sys
 from functools import partial
 from pathlib import Path
-from types import SimpleNamespace as NS
 
 from langgraph.checkpoint.memory import InMemorySaver
 
 from backend.agents import advisor, drafter
-from backend.agents.fake import canned_assessment, fake_chat
+from backend.agents.fake import always, canned_assessment, fake_chat
 from backend.agents.reply_reader import read_reply
 from backend.core.clock import set_today
 from backend.graph import lifecycle
 
 
 def _reading_model(args: dict):
-    return lambda messages, tools=None, tier="fast", tracker=None: NS(content=None, tool_calls=[
-        NS(id="fake-1", function=NS(name="submit_reading", arguments=json.dumps(args)))])
+    return always("submit_reading", args)
 
 
 def _case_input(sc: dict) -> dict:

@@ -1,24 +1,15 @@
 """The team graph: routing by the case manager, the case file log, and send-back limits. No API calls."""
-import json
-from types import SimpleNamespace as NS
-
 import pytest
 
 pytest.importorskip("langgraph")
 
 from backend.graph import team
 from backend.graph.state import new_case_file
+from tests.fakes import empty_findings as _empty_findings
 
 CASE = {"id": "T-1", "rejection_reason_as_written": "hospitalisation not required",
         "facts": {"admission": "2024-01-01", "discharge": "2024-01-03", "diagnosis": "fever"},
         "insurer_argument": "x", "complainant_argument": "y"}
-
-
-def _empty_findings(messages, tools=None, tier="fast", tracker=None):
-    """Fake model for every non-judge agent: calls its submit tool with nothing in it."""
-    name = tools[-1]["function"]["name"]
-    args = json.dumps({"findings": [], "passages": [], "points": [], "answers": [], "concede": []})
-    return NS(content=None, tool_calls=[NS(id="c1", function=NS(name=name, arguments=args))])
 
 
 def _answer(problems_free=True):
@@ -72,3 +63,11 @@ def test_send_back_reruns_decide_then_stops(monkeypatch):
         return {"decision": "contest", "grounds": [], "rules": [], "cost_usd": 0.0}
     team.run(CASE, decide_fn=decide_fn, chat_fn=_empty_findings)
     assert len(calls) == 2
+
+
+def test_run_streaming_reports_each_step_as_it_happens(monkeypatch):
+    monkeypatch.setenv("TRACING", "off")
+    seen = []
+    out = team.run_streaming(CASE, seen.append, decide_fn=_answer(), chat_fn=_empty_findings)
+    assert seen == out["team_log"] and seen[0]["agent"] == "intake"
+    assert out == team.run(CASE, decide_fn=_answer(), chat_fn=_empty_findings)

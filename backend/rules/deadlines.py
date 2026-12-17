@@ -115,6 +115,20 @@ def _deadline(key, what, who, due, done_on, today, rule, note=None) -> dict:
     return out
 
 
+def as_of(deadline: dict, today: date) -> dict:
+    """A deadline from an earlier assessment, with status and days counted again from today.
+    (Met and missed deadlines do not change.)"""
+    if deadline.get("status") not in ("open", "overdue"):
+        return deadline
+    due = _d(deadline["due"])
+    out = {k: v for k, v in deadline.items() if k not in ("days_left", "days_late")}
+    if today > due:
+        out.update(status="overdue", days_late=(today - due).days)
+    else:
+        out.update(status="open", days_left=(due - today).days)
+    return out
+
+
 def assess(events: list[dict], today: date, claim_amount_inr: float | None = None) -> dict:
     """Where the case stands: stage, deadlines (with status), what can be done next, warnings."""
     first = {}

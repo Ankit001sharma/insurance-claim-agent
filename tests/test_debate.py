@@ -1,10 +1,8 @@
 """Debate agents with scripted fake models (no API calls)."""
-import json
-from types import SimpleNamespace as NS
-
 from backend.agents import debate
 from backend.agents.single_agent import render_case
 from backend.graph.briefing import render_debate
+from tests.fakes import always as _reply
 
 CASE = {"id": "T-1", "insurer": "X", "rejection_reason_as_written": "Admission for evaluation only",
         "facts": {"admission": "2024-01-01", "discharge": "2024-01-03", "treatment_given": "IV antibiotics",
@@ -13,11 +11,6 @@ CASE = {"id": "T-1", "insurer": "X", "rejection_reason_as_written": "Admission f
 TEXT = render_case(CASE)
 CHUNK = {"chunk_id": "pol:p4:c8", "doc_title": "Star policy", "page": 4,
          "text": "Expenses for diagnostics and evaluation purposes only are excluded"}
-
-
-def _reply(name, args):
-    return lambda messages, tools=None, tier="fast", tracker=None: NS(
-        content=None, tool_calls=[NS(id="c1", function=NS(name=name, arguments=json.dumps(args)))])
 
 
 def test_points_without_a_findable_quote_are_removed():

@@ -235,6 +235,96 @@ Session 2 done (cleanup):
 - Tests: test_reply_reader.py, test_advisor.py, test_scenarios.py (guard: fails if a model is called),
   more in test_lifecycle.py. 141 pass, no API calls.
 - Note: the existing D18 case will get its first advice (1 model call) on the next event or check.
+- Committed and pushed by the owner (4856343).
+
+## 17 Dec - Day 20: whole-flow hardening
+- tests/test_end_to_end.py: case input -> team (every agent's real code, one scripted fake model and a fake
+  search) -> open -> insurer complaint drafted -> approved -> sent -> reply read -> Ombudsman complaint ->
+  approved -> filed -> award -> complied -> closed, stage asserted after each step. Fails if any real model is
+  called (guard on llm.completion).
+- Bug found by it: team.run(chat_fn=...) passed the fake to every agent except the judge, which still called
+  the real model (tests always used decide_fn, so nobody noticed). Fixed: the judge gets chat_fn/search_fn too.
+- tests/fakes.py: always, scripted, sequence, empty_findings, text_only (built on backend/agents/fake.py
+  tool_message/always). test_debate, test_verifier, test_team, test_reply_reader, test_advisor, test_drafter
+  and scripts/replay.py use them. test_single_agent and test_researchers keep their multi-call helpers.
+- backend/agents/fake.py canned_assessment: no saved team answer exists in evals/runs yet, so it is
+  synthetic but complete (grounds, a real policy passage if the index is built, medical findings in all three
+  groups, debate with rebuttal, verifier check, team log), every quote from the case text. Swap in a real
+  team answer once the team eval has run.
+- Rule sources: the IRDAI Master Circular on Protection of Policyholders' Interests (5 Sep 2024) is not in
+  data/raw/regulations, so insurer_resolve_14_days keeps its source_note. Download it to fix this.
+- README: "How it works" (team, lifecycle, deadline engine), "Run a case from the command line", "Run the evals".
+- 142 tests pass, scenario replays clean, no API calls.
+
+### Review item B10: dev inputs that repeat the Ombudsman's reasoning (edited 17 Dec, owner approved)
+First pass compared visible inputs with deciding_factor; then each was checked against the award text in
+data/raw/awards/ombudsman-mediclaim-book13-2010.pdf. Only wording that is the Ombudsman's own finding (not
+something a party said or a record showed) was changed. Expected answers were not touched.
+Edited:
+| Case | Field | Was | Now | Award says |
+|---|---|---|---|---|
+| HNR-001 | complainant_argument | "...; technology made 24h stay unnecessary" | "...; doctor's certificate says it was not an OPD procedure and that, due to advances in medical technology, 24 hours in hospital were not required" | the technology point is in the doctor's certificate the policyholder relied on: attributed, not removed |
+| HNR-005 | treatment_given | "...; only 3 consultations during stay" | "...; 3 doctor consultations recorded during the stay" | "only 3 consultations" is the Ombudsman's finding ("It gets established...") |
+| HNR-006 | insurer_argument | "... internal circular (not produced)" | "... internal circular" | the circular not being shown/communicated is what decided the case |
+| HNR-022 | treatment_given | "Tests and oral symptomatic medication" | "Tests and medication (whether drips were given is disputed)" | "only oral medication" is the insurer's version; the policyholder said drips. The insurer's version stays in insurer_argument |
+| HNR-021, 023 | treatment_given | "(daily clinic visits, not an admission)" | "(daily clinic visits)" | "not an admission" was my extraction note, the point in issue |
+| HNR-024 | treatment_given | "(one-hour outpatient sittings, not an admission)" | removed | same |
+Kept after reading the award (first-pass proposals withdrawn): HNR-010 (the insurer itself produced the OT
+register showing local anaesthesia), HNR-011 (the insurer submitted that enteric fever is commonly treated
+orally), HNR-015 (the insurer argued the discharge summary does not mention an accident), HNR-016 (the
+policyholder stated all tests were normal), HNR-008 (record facts a user would have).
+Effects: dev scores before 17 Dec are not directly comparable for these 7 cases (re-run single_agent on dev
+to get a new baseline before comparing with the team). Saved answers that quote the old HNR-001 policyholder
+line no longer verify (the drafter skips such quotes).
+
+## State at end of Phase A (17 Dec)
+What works (all without API calls in tests; 142 tests at end of Day 20, 4 replayed scenarios, 1 end-to-end test):
+- Team assessment: researchers, debate, judge, verifier; every quote checked by code.
+- Case lifecycle: pause/resume in SQLite, deadlines and penalties by code, refused events explained.
+- Drafter: insurer and Ombudsman complaints with checked citations, values filled in by code, approval and
+  revision flow. Real run on HNR-001: clean letter, nothing removed.
+- Reply reader (quotes/date/amount checked by code, user confirms) and advisor (only open options).
+- Scenario replay on the simulated clock; fake agents for demos and UI work.
+Known weaknesses:
+- Decision quality is the weak point, not the plumbing: single agent 83.3% on dev (16 Dec), 66.7% on
+  held-out (below "always contest" 86.7%). Main failure: doctor's advice / missing insurer medical opinion
+  not weighed enough. The team has not been scored yet.
+- Only the Star policy wording is indexed; letters for other insurers quote Star's wording (B9).
+- The 14-day insurer rule is not in the index (circular not downloaded).
+- Dev inputs leak some of the Ombudsman's reasoning (B10 above).
+- Free-tier Flash-Lite varies from run to run as much as most prompt changes do.
+Eval numbers for the team: PENDING (owner runs them, quota permitting):
+  python -m evals.run_eval --system team --set dev
+  python -m evals.compare --latest single_agent team --set dev
+  python -m evals.run_eval --system team --set heldout
+  python -m evals.compare --latest single_agent team --set heldout
+
+## 17 Dec - Day 21: FastAPI backend (Phase B)
+Done when: met. 164 tests pass (21 new API tests, all with fake agents; any real model call fails them).
+Checked by hand on a real uvicorn server in fake mode: create a case, the stream shows each step about
+0.5 s apart and then `done`, the case is listed with decision "contest", stage "rejected", 1 approval.
+- `backend/store.py`: SQLite `data/app/app.sqlite` (WAL, one connection per call), tables `cases` and
+  `progress`, ids CF-0001... All SQL is in this file. Also stores the rejection date (starts the deadlines).
+- `team.run_streaming(case_input, on_step)`: same answer as `run` (which now calls it), plus each log entry
+  as soon as the agent finishes.
+- `backend/api/jobs.py`: one assessment at a time (single-worker pool). running -> steps -> save ->
+  `lifecycle.open_case` with the team's answer (and `rejection_received` if a date was given) -> done;
+  any error -> failed with the message; `/retry` clears the old steps and runs again.
+- Routes (`backend/api/routes/`, schemas in `backend/api/schemas.py`, mapping in `backend/api/views.py`):
+  health, cases (create/list/detail/stream/retry/events/check/reply), drafts (get/approve/revise),
+  sources, rules, deadlines, approvals. 404 unknown case, 409 while assessing or closed, 422 bad bodies.
+- AGENTS_FAKE=1: canned assessment, fake drafter/advisor, and a keyword-based fake reply reader
+  (`backend/agents/fake.py::fake_agents`); the quote/date/amount checks still run on their output.
+- X-Simulated-Today (only with ALLOW_SIMULATED_TODAY=1) sets the date for that request and the job it
+  queues (`clock.use_today`, a context variable copied into the worker).
+- Small additions: `deadlines.as_of` (days left counted again from today for lists, code only),
+  `parse.date_text`, `citations.source` (passage + PDF path + effective date).
+Notes: GET endpoints never re-plan; `POST /check` does (lists still count days from today via `as_of`).
+The first assessment after a server start waits a few seconds while LiteLLM loads.
+How to run it (PowerShell):
+  $env:AGENTS_FAKE = "1"; $env:ALLOW_SIMULATED_TODAY = "1"
+  uvicorn backend.api.main:app --reload --port 8000
+  then http://localhost:8000/docs -> POST /api/cases (example body) -> GET /api/cases/CF-0001/stream
 
 ## Log
 - 14 Dec: first full run 79.2%. Fixes: required document citations, self-correction loop, stay hours by code.

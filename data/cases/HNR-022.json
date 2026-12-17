@@ -17,7 +17,7 @@
     "discharge": null,
     "hours_in_hospital": null,
     "diagnosis": "Abdominal pain; mild fatty liver",
-    "treatment_given": "Tests and oral symptomatic medication",
+    "treatment_given": "Tests and medication (whether drips were given is disputed)",
     "doctor_advised_admission": true,
     "amount_claimed_inr": null
   },

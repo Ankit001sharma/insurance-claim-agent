@@ -17,7 +17,7 @@
     "discharge": null,
     "hours_in_hospital": null,
     "diagnosis": "Ischaemic heart disease",
-    "treatment_given": "Treatment period 20.04.2009-22.06.2009 (one-hour outpatient sittings, not an admission). 45 one-hour sittings of EECP",
+    "treatment_given": "Treatment period 20.04.2009-22.06.2009. 45 one-hour sittings of EECP",
     "doctor_advised_admission": null,
     "amount_claimed_inr": 110515
   },

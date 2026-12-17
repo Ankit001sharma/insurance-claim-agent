@@ -57,3 +57,20 @@ def load_chunks(ids) -> dict:
     """Chunks from the document index by id, in the shape search results have. Unknown ids are skipped."""
     every = _all_chunks()
     return {i: every[i] for i in ids if i in every}
+
+
+@lru_cache(maxsize=1)
+def _documents() -> dict:
+    from backend.ingest.pdf_reader import DOCS_FILE
+    if not DOCS_FILE.exists():
+        return {}
+    return {d["id"]: d for d in json.loads(DOCS_FILE.read_text(encoding="utf-8"))["documents"]}
+
+
+def source(chunk_id: str) -> dict | None:
+    """One indexed passage with where it comes from (the PDF file and the rule's effective date)."""
+    chunk = load_chunks([chunk_id]).get(chunk_id)
+    if not chunk:
+        return None
+    doc = _documents().get(chunk["doc_id"], {})
+    return {**chunk, "file": doc.get("path"), "effective_date": doc.get("effective_date")}

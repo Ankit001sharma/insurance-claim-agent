@@ -26,6 +26,7 @@ from langgraph.graph import END, StateGraph
 from langgraph.types import Command, interrupt
 
 from backend.core.clock import today
+from backend.core.config import flag
 from backend.core.tracing import span
 from backend.graph.state import entry
 from backend.rules.deadlines import DRAFT_KINDS, assess as assess_deadlines, validate_event
@@ -265,9 +266,17 @@ def sqlite_saver(path: Path | None = None):
 _GRAPH = [None]
 
 
+def _fake() -> dict:
+    """AGENTS_FAKE=1: canned assessment and fake drafter/advisor/reader (UI work, demos; no model calls)."""
+    from backend.agents.fake import fake_agents
+    return fake_agents() if flag("AGENTS_FAKE") else {}
+
+
 def graph():
     if _GRAPH[0] is None:
-        _GRAPH[0] = build()
+        fake = _fake()
+        fake.pop("read_fn", None)
+        _GRAPH[0] = build(**fake)
     return _GRAPH[0]
 
 
@@ -327,6 +336,8 @@ def propose_reply(case_id: str, reply_text: str, read_fn=None) -> dict:
     """Read the insurer's reply and return the reading with a proposed event. Nothing is recorded: the
     user confirms by passing the (possibly edited) reading["proposed_event"] to record_event. The letter
     is kept so later drafts can quote it."""
+    if read_fn is None:
+        read_fn = _fake().get("read_fn")
     if read_fn is None:
         from backend.agents.reply_reader import read_reply as read_fn
     st = status(case_id)

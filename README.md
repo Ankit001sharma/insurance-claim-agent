@@ -1,8 +1,10 @@
 # Insurance Claim Agent
 
 AI agents that investigate rejected Indian health insurance claims ("hospitalisation not required"),
-decide whether to contest, and back every argument with a quote from the policy, the regulations or
-the case records. See CLAUDE.md for the rules and PROGRESS.md for status and results.
+decide whether to contest, draft the complaint letters, and track the case through the insurer and the
+Insurance Ombudsman. Every argument is backed by a quote from the policy, the regulations or the case
+records, and code checks every quote. See CLAUDE.md for the rules, PROGRESS.md for status and results,
+docs/BUILD_PLAN.md for the plan.
 
 ## First-time setup (Windows)
 1. Install Python 3.12 (3.14 works) and Git.
@@ -21,18 +23,81 @@ the case records. See CLAUDE.md for the rules and PROGRESS.md for status and res
    ```
 5. Check everything: `python scripts\check_setup.py`
 
-## Everyday commands
+## How it works
+**1. The team assesses the case** (`backend/graph/team.py`, about 13 model calls):
 ```
-python -m pytest tests evals -q                                    # all tests
-python -m evals.run_eval --system single_agent --limit 3           # try the agent on 3 cases
-python -m evals.run_eval --system single_agent                     # dev set (2010 Ombudsman awards)
-python -m evals.run_eval --system single_agent --set heldout       # held-out set (court judgments)
-python -m evals.run_eval --system single_agent --resume            # continue a stopped run
+intake -> case manager --> policy researcher   (searches policy + regulations; keeps quotes found in results)
+              ^        --> medical evidence     (what the records PROVE vs what each side only CLAIMS)
+              |        --> policyholder's advocate  \  each argues one side with cited points,
+              |        --> insurer's counsel        /  then each answers the other (rebuttal)
+              |        --> judge                (decides contest / accept, with grounds and rules)
+              +------- <-- verifier             (does each quote prove its point? sends back once)
 ```
-Reports are saved in `evals\runs\`.
+The case manager is plain code: it routes by what is missing from the shared case file.
+
+**2. The case lifecycle** (`backend/graph/lifecycle.py`) runs for months, pausing between events:
+```
+assess -> plan -> draft -> advise -> wait (paused, saved in data/app/cases.sqlite) -> plan ...
+```
+- *plan* is the deadline engine (`backend/rules/deadlines.py`), plain code: stage, deadlines, next
+  actions and warnings from the dated events, each tied to a rule (Ombudsman Rules 2017, IRDAI circulars).
+- *draft* writes the complaint to the insurer, then to the Ombudsman. The model writes placeholders,
+  code fills in dates and amounts, and paragraphs whose quotes don't check out are removed. A human
+  approves every letter and sends it; the system never sends anything.
+- *advise* explains the open options in plain words. It can't add options or change dates.
+- The insurer's reply is read by an agent (`propose_reply`). Its quotes, date and amount are checked
+  by code, and the user confirms before anything is recorded.
+
+The model never does dates, deadlines, amounts or eligibility: those are in `backend/rules/`.
+
+## Run a case from the command line
+```
+python -m scripts.case --today 2025-01-12 open C-1 --eval-case HNR-001 --from-run single_agent --amount 45000
+python -m scripts.case --today 2025-01-12 event C-1 rejection_received 2025-01-10   # drafts the complaint
+python -m scripts.case draft C-1 insurer_complaint          # the letter, each paragraph's sources, blanks
+python -m scripts.case approve C-1 insurer_complaint
+python -m scripts.case event C-1 complaint_sent 2025-01-15
+python -m scripts.case reply C-1 reply.txt                  # reads the insurer's letter, proposes the event
+python -m scripts.case --today 2025-03-01 check C-1         # what is due by then
+python -m scripts.case status C-1
+```
+`--today` sets a simulated date. `--from-run` reuses a decision from an eval report (no model calls for
+the assessment). Drafting and advice use 1-3 model calls each.
+
+Replay a whole case on the simulated clock with fake agents (no model calls):
+```
+python -m scripts.replay data/scenarios
+```
+
+## Run the API
+```
+$env:AGENTS_FAKE = "1"; $env:ALLOW_SIMULATED_TODAY = "1"     # fake agents: no model calls
+uvicorn backend.api.main:app --reload --port 8000
+```
+Open http://localhost:8000/docs, `POST /api/cases` with the example body, then watch
+`GET /api/cases/CF-0001/stream` (each agent step as it happens, then `done`) and `GET /api/cases`.
+Without `AGENTS_FAKE` the real team runs (13-17 model calls per case). Live cases are stored in
+`data/app/` (gitignored). `X-Simulated-Today: 2025-03-01` sets the date of one request when
+`ALLOW_SIMULATED_TODAY=1`.
+
+## Run the evals
+```
+python -m pytest tests evals -q                                   # all tests (no API calls)
+python -m evals.run_eval --system single_agent --limit 3          # try on 3 cases
+python -m evals.run_eval --system team --set dev                  # dev set (2010 Ombudsman awards)
+python -m evals.run_eval --system team --set heldout              # held-out set (court judgments; never tune on it)
+python -m evals.run_eval --system team --resume                   # continue a stopped run
+python -m evals.compare --latest single_agent team --set dev      # two systems side by side
+```
+Reports are saved in `evals\runs\`. A team run costs 13-17 calls per case (24 dev cases: 300-400 calls,
+so it may need two days on the free tier; `--resume` continues).
 
 ## Layout
-- `backend/` the application: document reading, search, agents, rules worked out by code, shared vocabulary
-- `evals/` test cases loader, scorer and runner
-- `data/` source PDFs, test cases (`cases/` dev, `heldout_cases/` held-out), search index (`processed/`)
-- `tests/` automated tests
+- `backend/api/` the HTTP API (FastAPI): routes, schemas, background jobs; `backend/store.py` its SQLite store
+- `backend/agents/` the agents and their prompts (`prompts/*.md`); `fake.py` for runs without a model
+- `backend/graph/` the team graph and the case lifecycle
+- `backend/rules/` dates, deadlines, amounts, length of stay: plain code
+- `backend/core/` model calls, citation checking, clock, vocabulary
+- `evals/` test case loader, scorer, runner, comparison
+- `data/` source PDFs, test cases (`cases/` dev, `heldout_cases/` held-out), `scenarios/`, search index (`processed/`)
+- `scripts/` command-line tools; `tests/` automated tests (fake models in `tests/fakes.py`)
