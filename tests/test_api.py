@@ -84,6 +84,7 @@ def test_create_stream_done_then_case_shows_decision_and_stage(client):
     case = client.get("/api/cases/CF-0001").json()
     assert case["job_status"] == "done" and case["assessment"]["decision"] == "contest"
     assert case["case_input"]["id"] == "CF-0001" and case["rejection_date"] == "2025-01-20"
+    assert case["stay"]["met_24h"] is True and "2 calendar days" in case["stay"]["text"]   # by backend/rules
     life = case["lifecycle"]
     assert life["stage"] == "rejected" and life["waiting"]
     assert life["events"] == [{"kind": "rejection_received", "on": "2025-01-20"}]
@@ -94,11 +95,13 @@ def test_create_stream_done_then_case_shows_decision_and_stage(client):
     assert listed[0]["id"] == "CF-0001" and listed[0]["decision"] == "contest"
     assert listed[0]["stage"] == "rejected" and listed[0]["approvals_pending"] == 1
     assert listed[0]["title"] == "Star Health: Acute gastroenteritis"
+    assert listed[0]["rejection_reason"] == CASE["rejection_reason_as_written"]
 
 
 def test_stream_resumes_after_last_seen_step(client):
     case_id = _create(client)
     all_steps = [d for e, d in _events(client, case_id) if e == "step"]
+    assert client.get(f"/api/cases/{case_id}/progress").json() == all_steps
     later = _events(client, case_id, after=all_steps[-2]["seq"])
     assert [d["seq"] for e, d in later if e == "step"] == [all_steps[-1]["seq"]]
     with client.stream("GET", f"/api/cases/{case_id}/stream",
@@ -209,6 +212,9 @@ def test_deadlines_across_cases_soonest_first(client):
     assert late[0]["status"] == "overdue" and late[0]["days_late"] == 6
     summary = {c["id"]: c for c in client.get("/api/cases").json()}
     assert summary[second]["next_deadline"]["id"] == "insurer_reply"
+    detail = client.get(f"/api/cases/{second}", headers={"X-Simulated-Today": "2025-02-10"}).json()
+    assert detail["next_deadline"]["days_late"] == 6
+    assert detail["lifecycle"]["deadlines"][0]["rule"] == "insurer_resolve_14_days"
 
 
 def test_reply_is_read_but_not_recorded(client):

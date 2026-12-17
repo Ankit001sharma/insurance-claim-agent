@@ -8,7 +8,7 @@ from fastapi.responses import StreamingResponse
 from backend import store
 from backend.api import jobs, views
 from backend.api.schemas import (CaseDetail, CaseSummary, Created, DraftKind, EventIn, Lifecycle, NewCase,
-                                 ReplyIn, RevisionIn)
+                                 ProgressRow, ReplyIn, RevisionIn)
 from backend.core.clock import today
 from backend.graph import lifecycle
 
@@ -59,6 +59,13 @@ def list_cases() -> list[dict]:
 @router.get("/{case_id}", response_model=CaseDetail)
 def get_case(case_id: str) -> dict:
     return views.detail(_case(case_id))
+
+
+@router.get("/{case_id}/progress", response_model=list[ProgressRow])
+def progress(case_id: str, after: int = Query(0, ge=0)) -> list[dict]:
+    """The assessment steps so far (the same rows /stream sends, without waiting)."""
+    _case(case_id)
+    return store.get_progress(case_id, after)
 
 
 def _sse(event: str, data: dict, event_id: int | None = None) -> str:

@@ -15,3 +15,7 @@ _to_delete/
 data/processed/
 data/app/
 .vscode/
+
+# Frontend
+frontend/node_modules/
+frontend/dist/

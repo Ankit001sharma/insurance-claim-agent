@@ -4,6 +4,7 @@ from backend import store
 from backend.core.clock import today
 from backend.graph import lifecycle
 from backend.rules.deadlines import as_of
+from backend.rules.stay import stay_facts
 
 STATUS_KEYS = ("today", "stage", "deadlines", "actions", "warnings", "assumptions", "recommendation",
                "penalty_due_inr", "amounts", "last_error")
@@ -44,6 +45,7 @@ def summary(case: dict) -> dict:
     state = lifecycle_state(case["id"]) if case["job_status"] == "done" else None
     deadlines = _soonest(_deadlines(state))
     return {"id": case["id"], "title": case["title"], "insurer": case["case_input"].get("insurer", ""),
+            "rejection_reason": case["case_input"].get("rejection_reason_as_written", ""),
             "created_at": case["created_at"], "job_status": case["job_status"],
             "decision": (case.get("full_assessment") or {}).get("decision"),
             "stage": (state or {}).get("stage"),
@@ -52,10 +54,15 @@ def summary(case: dict) -> dict:
 
 
 def detail(case: dict) -> dict:
+    facts = case["case_input"].get("facts") or {}
+    state = lifecycle_state(case["id"]) if case["job_status"] == "done" else None
+    deadlines = _soonest(_deadlines(state))
     return {**{k: case[k] for k in ("id", "title", "created_at", "case_input", "rejection_date",
                                     "job_status", "job_error")},
+            "stay": stay_facts(facts.get("admission"), facts.get("discharge"), facts.get("hours_in_hospital")),
+            "next_deadline": deadlines[0] if deadlines else None,
             "assessment": case.get("full_assessment"),
-            "lifecycle": lifecycle_state(case["id"]) if case["job_status"] == "done" else None}
+            "lifecycle": state}
 
 
 def all_deadlines() -> list[dict]:

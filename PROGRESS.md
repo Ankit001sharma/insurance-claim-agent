@@ -326,6 +326,30 @@ How to run it (PowerShell):
   uvicorn backend.api.main:app --reload --port 8000
   then http://localhost:8000/docs -> POST /api/cases (example body) -> GET /api/cases/CF-0001/stream
 
+## 17 Dec - Day 22: frontend shell, cases list, new case, live assessment
+Done when: met. With AGENTS_FAKE=1, a case created through the API (via the Vite proxy) shows each
+agent step live on /cases/:id, then the basic case page (decision, amount, time in hospital from the
+backend, next deadline, summary, the agents' steps); the list shows it; `npm run build` and
+`npm run lint` are clean; 164 Python tests pass. Checked in headless Edge at 1280px and ~500px wide
+(Edge will not open narrower); the 390px list fitted in a frame. Please also check 390px in the browser's
+device view: on the case and form pages that frame check failed to load (a headless problem, no app errors).
+- `frontend/` (Vite 8, React 19, TypeScript 7, Tailwind 4, React Router 7, TanStack Query 5, oxlint).
+  Colours/fonts from the mockup in `src/index.css`. API types generated into `src/api/schema.d.ts`
+  (`npm run api:types`; openapi-typescript runs through npx because it does not accept TypeScript 7 yet).
+- Shell: header, left nav (phones: menu button), approvals badge, "not legal advice" bar; placeholders
+  say which day builds each page.
+- Cases list: table (desktop) / cards (phone), decision chips, stage, next deadline (red overdue, amber
+  under 30 days), sorted by next deadline; polls while a case is assessing.
+- New case form: four sections, labels on every field, checks that mirror the API (dates not in the
+  future, discharge not before admission, letter not before admission, numbers >= 0); the API's 422
+  messages are shown if it still refuses. No length-of-stay arithmetic in the browser.
+- Live view: EventSource on /stream (reconnects with Last-Event-ID), refetch on done; failed -> error + Retry.
+- API additions for these screens: `rejection_reason` in the list, `stay` (from rules/stay.py) and
+  `next_deadline` on the case, typed deadline rows, `GET /api/cases/{id}/progress`.
+How to run (two terminals, PowerShell):
+  1) $env:AGENTS_FAKE = "1"; uvicorn backend.api.main:app --reload --port 8000
+  2) cd frontend; npm install; npm run dev      -> http://localhost:5173
+
 ## Log
 - 14 Dec: first full run 79.2%. Fixes: required document citations, self-correction loop, stay hours by code.
 - 11 Dec: repo created (github.com/Ankit001sharma/insurance-claim-agent). Source files renamed. Day 6 done.

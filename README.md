@@ -80,6 +80,15 @@ Without `AGENTS_FAKE` the real team runs (13-17 model calls per case). Live case
 `data/app/` (gitignored). `X-Simulated-Today: 2025-03-01` sets the date of one request when
 `ALLOW_SIMULATED_TODAY=1`.
 
+## Run the web app
+Needs Node 20+ (https://nodejs.org). In a second terminal, with the API running (above):
+```
+cd frontend
+npm install          # once
+npm run dev          # open http://localhost:5173
+```
+After changing the API, regenerate the frontend's types with `npm run api:types` (API running).
+
 ## Run the evals
 ```
 python -m pytest tests evals -q                                   # all tests (no API calls)
@@ -93,6 +102,7 @@ Reports are saved in `evals\runs\`. A team run costs 13-17 calls per case (24 de
 so it may need two days on the free tier; `--resume` continues).
 
 ## Layout
+- `frontend/` the web app (React + Vite + TypeScript); see `frontend/README.md`
 - `backend/api/` the HTTP API (FastAPI): routes, schemas, background jobs; `backend/store.py` its SQLite store
 - `backend/agents/` the agents and their prompts (`prompts/*.md`); `fake.py` for runs without a model
 - `backend/graph/` the team graph and the case lifecycle

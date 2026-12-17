@@ -86,6 +86,19 @@ class Created(BaseModel):
     job_status: JobStatus
 
 
+class Deadline(BaseModel):
+    """Worked out by backend/rules/deadlines.py. days_left when open; days_late when overdue or missed."""
+    id: str
+    what: str
+    who: str
+    due: date
+    status: Literal["open", "overdue", "met", "missed"]
+    rule: str | None = None
+    days_left: int | None = None
+    days_late: int | None = None
+    note: str | None = None
+
+
 class NextDeadline(BaseModel):
     id: str
     what: str
@@ -100,6 +113,7 @@ class CaseSummary(BaseModel):
     id: str
     title: str
     insurer: str
+    rejection_reason: str
     created_at: str
     job_status: JobStatus
     decision: str | None = None
@@ -113,7 +127,7 @@ class Lifecycle(BaseModel):
     waiting: bool
     today: date | None = None
     stage: str
-    deadlines: list[dict[str, Any]] = []
+    deadlines: list[Deadline] = []
     actions: list[dict[str, Any]] = []
     warnings: list[dict[str, Any]] = []
     assumptions: list[str] = []
@@ -129,12 +143,22 @@ class Lifecycle(BaseModel):
     log: list[dict[str, Any]] = []
 
 
+class Stay(BaseModel):
+    """Length of stay, worked out by backend/rules/stay.py (the browser never computes it)."""
+    hours: float | None = None
+    known: bool
+    met_24h: bool | None = None
+    text: str
+
+
 class CaseDetail(BaseModel):
     id: str
     title: str
     created_at: str
     case_input: dict[str, Any]
     rejection_date: date | None = None
+    stay: Stay
+    next_deadline: NextDeadline | None = Field(None, description="Soonest open or overdue deadline, counted from today")
     job_status: JobStatus
     job_error: str | None = None
     assessment: dict[str, Any] | None = Field(None, description="The team's full answer")
