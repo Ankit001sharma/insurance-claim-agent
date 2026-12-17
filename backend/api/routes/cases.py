@@ -7,8 +7,8 @@ from fastapi.responses import StreamingResponse
 
 from backend import store
 from backend.api import jobs, views
-from backend.api.schemas import (CaseDetail, CaseSummary, Created, DraftKind, EventIn, Lifecycle, NewCase,
-                                 ProgressRow, ReplyIn, RevisionIn)
+from backend.api.schemas import (CaseDetail, CaseSummary, Created, Draft, DraftKind, EventIn, Lifecycle, NewCase,
+                                 ProgressRow, ReplyIn, ReplyReading, RevisionIn)
 from backend.core.clock import today
 from backend.graph import lifecycle
 
@@ -132,7 +132,7 @@ def check(case_id: str) -> dict:
     return _state(case_id)
 
 
-@router.post("/{case_id}/reply", response_model=dict)
+@router.post("/{case_id}/reply", response_model=ReplyReading)
 def read_reply(case_id: str, body: ReplyIn) -> dict:
     """Read the insurer's reply. Returns the reading and a proposed event; nothing is recorded until
     the user posts that event (edited if needed) to /events."""
@@ -143,7 +143,7 @@ def read_reply(case_id: str, body: ReplyIn) -> dict:
         raise HTTPException(422, str(e)) from e
 
 
-@router.get("/{case_id}/drafts/{kind}", response_model=dict)
+@router.get("/{case_id}/drafts/{kind}", response_model=Draft)
 def get_draft(case_id: str, kind: DraftKind) -> dict:
     _case(case_id)
     draft = ((_state(case_id) or {}).get("drafts") or {}).get(kind)

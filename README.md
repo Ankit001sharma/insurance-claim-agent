@@ -74,6 +74,10 @@ python -m scripts.replay data/scenarios
 $env:AGENTS_FAKE = "1"; $env:ALLOW_SIMULATED_TODAY = "1"     # fake agents: no model calls
 uvicorn backend.api.main:app --reload --port 8000
 ```
+The API refuses to start without a password unless `ALLOW_NO_PASSWORD=1` is in `.env` (local only).
+With `APP_PASSWORD` and `SESSION_SECRET` set, every `/api` route except `/api/health` and `/api/login`
+needs a sign-in (the web app shows a sign-in page). After `npm run build` in `frontend/`, the API also
+serves the web app itself at http://localhost:8000.
 Open http://localhost:8000/docs, `POST /api/cases` with the example body, then watch
 `GET /api/cases/CF-0001/stream` (each agent step as it happens, then `done`) and `GET /api/cases`.
 Without `AGENTS_FAKE` the real team runs (13-17 model calls per case). Live cases are stored in
@@ -88,6 +92,10 @@ npm install          # once
 npm run dev          # open http://localhost:5173
 ```
 After changing the API, regenerate the frontend's types with `npm run api:types` (API running).
+
+## Deploy
+One container (`Dockerfile`: builds the web app, then serves it from the API) on Google Cloud Run.
+Exact commands: [docs/DEPLOY.md](docs/DEPLOY.md). Cases on the deployed demo are temporary until Postgres.
 
 ## Run the evals
 ```

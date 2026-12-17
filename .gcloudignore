@@ -1,0 +1,30 @@
+# What `gcloud builds submit` leaves out of the upload. Without this file gcloud would use .gitignore,
+# which leaves out data/processed/ (the search index) that the container needs.
+# Never uploaded: secrets, live cases, raw source PDFs, eval runs, local tooling.
+.gcloudignore
+.env
+.env.*
+.venv/
+venv/
+.git/
+.gitignore
+.vscode/
+_to_delete/
+data/app/
+data/raw/
+data/cases/
+data/heldout_cases/
+data/synthetic_docs/
+data/scenarios/
+evals/
+tests/
+scripts/
+docs/
+node_modules/
+frontend/dist/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.log
+*.msix
+*.exe

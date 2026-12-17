@@ -1,20 +1,29 @@
 """Across cases and reference data: health, sources, rules, deadlines, approvals."""
-from fastapi import APIRouter, HTTPException
+import os
 
-from backend.api import views
-from backend.api.schemas import ApprovalRow, DeadlineRow, Health, Source
+from fastapi import APIRouter, HTTPException, Request
+
+from backend.api import auth, views
+from backend.api.schemas import ApprovalRow, DeadlineRow, Health, Rules, Source
+from backend.agents.medical_evidence import POINTS as MEDICAL_POINTS
 from backend.core import vocab
 from backend.core.citations import source
 from backend.core.clock import today
-from backend.core.config import flag
+from backend.core.config import flag, settings
 from backend.rules import deadlines
 
 router = APIRouter(prefix="/api", tags=["overview"])
 
 
 @router.get("/health", response_model=Health)
-def health() -> dict:
-    return {"ok": True, "fake_agents": flag("AGENTS_FAKE"), "today": today()}
+def health(request: Request) -> dict:
+    """Open to everyone: whether sign-in is needed, and the settings shown on the Settings page."""
+    return {"ok": True, "fake_agents": flag("AGENTS_FAKE"), "today": today(),
+            "simulated_today_allowed": flag("ALLOW_SIMULATED_TODAY"),
+            "model_strong": settings.model_strong, "model_fast": settings.model_fast,
+            "password_required": auth.required(), "signed_in": auth.signed_in(request.cookies),
+            # Cloud Run sets K_SERVICE; its disk is wiped when the instance stops.
+            "storage_temporary": bool(os.getenv("K_SERVICE"))}
 
 
 @router.get("/sources/{chunk_id}", response_model=Source)
@@ -26,14 +35,14 @@ def get_source(chunk_id: str) -> dict:
     return found
 
 
-@router.get("/rules", response_model=dict)
+@router.get("/rules", response_model=Rules)
 def rules() -> dict:
-    """Deadline rules (with sources and effective dates), event kinds, and the grounds/rules vocabulary."""
+    """Deadline rules (with sources and effective dates), event kinds, grounds/rules vocabulary, medical points."""
     return {"deadline_rules": deadlines.RULES,
             "event_kinds": {k: {f: list(v) if isinstance(v, tuple) else v for f, v in spec.items()}
                             for k, spec in deadlines.EVENT_KINDS.items()},
             "patient_grounds": vocab.PATIENT_GROUNDS, "insurer_grounds": vocab.INSURER_GROUNDS,
-            "policy_rules": vocab.RULES}
+            "policy_rules": vocab.RULES, "medical_points": MEDICAL_POINTS}
 
 
 @router.get("/deadlines", response_model=list[DeadlineRow])

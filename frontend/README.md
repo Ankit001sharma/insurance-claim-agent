@@ -1,7 +1,8 @@
 # Claim Fighter: web app
 
 React + Vite + TypeScript, Tailwind CSS v4, React Router, TanStack Query. It talks only to the API
-(`/api`, proxied to http://localhost:8000 by `vite.config.ts`).
+(`/api`, proxied to http://localhost:8000 by `vite.config.ts`; set `API_URL` to point it elsewhere,
+e.g. `$env:API_URL="http://localhost:8765"; npm run dev`).
 
 ```
 npm install          # once

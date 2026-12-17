@@ -1,18 +1,36 @@
-"""The HTTP API for the web app.
+"""The HTTP API for the web app, and (when frontend/dist exists) the web app itself.
 
     uvicorn backend.api.main:app --reload --port 8000        (docs at http://localhost:8000/docs)
 
+APP_PASSWORD and SESSION_SECRET protect every /api route except health and login (backend/api/auth.py);
+with no password the app refuses to start unless ALLOW_NO_PASSWORD=1 (local development only).
 AGENTS_FAKE=1 uses fake agents (no model calls). ALLOW_SIMULATED_TODAY=1 lets a request set the date
 with the X-Simulated-Today header (demos and tests); otherwise the header is ignored.
 """
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
+from contextlib import asynccontextmanager
+from pathlib import Path
 
-from backend.api.routes import cases, overview
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from starlette.requests import Request
+
+from backend.api import auth
+from backend.api.routes import cases, overview, signin
 from backend.core.clock import use_today
 from backend.core.config import flag
 
-app = FastAPI(title="Insurance claim agent", version="0.21.0",
+FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    auth.check_settings()  # refuse to start unprotected
+    yield
+
+
+app = FastAPI(title="Insurance claim agent", version="0.25.0", lifespan=lifespan,
               description="Contest a rejected health insurance claim: assessment, deadlines, drafts. "
                           "Nothing is ever sent for you: every draft is approved and sent by the user.")
 
@@ -40,8 +58,41 @@ class SimulatedToday:
             ctx.__exit__(None, None, None)
 
 
+class RequireSignIn:
+    """Answers 401 to /api requests without a valid session cookie, when a password is set."""
+
+    def __init__(self, app_):
+        self.app = app_
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http" and not auth.allowed(scope["path"], Request(scope).cookies):
+            return await JSONResponse({"detail": "Please sign in."}, status_code=401)(scope, receive, send)
+        await self.app(scope, receive, send)
+
+
+def serve_frontend(app_: FastAPI, dist: Path) -> None:
+    """Serves the built web app: its files, and index.html for any other non-/api path (the app's
+    own routes such as /cases/CF-0001). Call after every API route is added."""
+    dist = dist.resolve()
+    if (dist / "assets").is_dir():
+        app_.mount("/assets", StaticFiles(directory=dist / "assets"), name="assets")
+
+    @app_.get("/{path:path}", include_in_schema=False)
+    def web_app(path: str):
+        if path == "api" or path.startswith("api/"):
+            raise HTTPException(404, "Not found.")
+        file = (dist / path).resolve()
+        if path and file.is_file() and file.is_relative_to(dist):
+            return FileResponse(file)
+        return FileResponse(dist / "index.html", headers={"Cache-Control": "no-cache"})
+
+
 app.add_middleware(SimulatedToday)
+app.add_middleware(RequireSignIn)
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"], allow_methods=["*"],
                    allow_headers=["*"])
+app.include_router(signin.router)
 app.include_router(cases.router)
 app.include_router(overview.router)
+if (FRONTEND_DIST / "index.html").is_file():
+    serve_frontend(app, FRONTEND_DIST)

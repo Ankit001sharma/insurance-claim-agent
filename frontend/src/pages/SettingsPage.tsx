@@ -1,0 +1,86 @@
+import type { ReactNode } from 'react'
+import { goToSignIn } from '../api/client'
+import { useHealth, useSignOut } from '../api/queries'
+import { ErrorMessage } from '../components/ErrorMessage'
+import { Loading } from '../components/Loading'
+import { showDate } from '../lib/labels'
+import { usePageTitle } from '../lib/usePageTitle'
+
+function Row({ term, children }: { term: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-0.5 border-t border-line py-3 first:border-t-0 sm:flex-row sm:gap-4">
+      <dt className="text-sm text-muted sm:w-48 sm:shrink-0">{term}</dt>
+      <dd className="min-w-0 break-words">{children}</dd>
+    </div>
+  )
+}
+
+/** Read-only: how this server is set up (from /api/health). Settings are changed in .env or on Cloud Run. */
+export function SettingsPage() {
+  usePageTitle('Settings')
+  const health = useHealth()
+  const signOut = useSignOut()
+  const h = health.data
+
+  return (
+    <section aria-labelledby="settings-title" className="flex max-w-3xl flex-col gap-6">
+      <div>
+        <h1 id="settings-title" className="text-2xl font-bold">Settings</h1>
+        <p className="mt-1 text-muted">How this server is set up. These are read-only here; they are changed where the app runs.</p>
+      </div>
+      {health.isPending && <Loading what="settings" />}
+      {health.isError && <ErrorMessage error={health.error} onRetry={() => health.refetch()} />}
+      {h && (
+        <>
+          {h.storage_temporary && (
+            <div role="note" className="rounded-card border border-chip-amber-bg bg-chip-amber-bg p-4 text-chip-amber">
+              <p className="font-semibold">Cases on this server are temporary</p>
+              <p className="mt-1 text-sm">
+                This demo runs on Cloud Run, which wipes its disk whenever the app stops or restarts (it stops after a
+                while without visitors). Cases, events and drafts will be lost. Download every approved letter you need.
+              </p>
+            </div>
+          )}
+          <dl className="rounded-card border border-line bg-white px-4 md:px-6">
+            <Row term="Agents">
+              {h.fake_agents ? 'Fake agents: canned answers, no model calls (for trying the app)' : 'Real agents'}
+            </Row>
+            <Row term="Model for arguing and judging">
+              <span className="font-mono text-sm">{h.model_strong}</span>
+              {h.fake_agents && <span className="text-sm text-muted"> (not used while agents are fake)</span>}
+            </Row>
+            <Row term="Model for extracting facts">
+              <span className="font-mono text-sm">{h.model_fast}</span>
+              {h.fake_agents && <span className="text-sm text-muted"> (not used while agents are fake)</span>}
+            </Row>
+            <Row term="Today, as the app sees it">{showDate(h.today)}</Row>
+            <Row term="Simulated date">
+              {h.simulated_today_allowed
+                ? 'Allowed: a request may set the date with the X-Simulated-Today header (demos and tests).'
+                : 'Off: the app uses the real date.'}
+            </Row>
+            <Row term="Storage">
+              {h.storage_temporary ? 'Temporary (lost when the server restarts)' : 'Saved on this computer, in data/app/'}
+            </Row>
+            <Row term="Sign-in">
+              {h.password_required ? 'Password protected' : 'No password (local development only)'}
+            </Row>
+          </dl>
+          {h.password_required && (
+            <div>
+              <button
+                type="button"
+                onClick={() => signOut.mutate(undefined, { onSuccess: goToSignIn })}
+                disabled={signOut.isPending}
+                className="min-h-11 rounded-lg border border-line bg-white px-4 font-semibold disabled:opacity-50"
+              >
+                Sign out
+              </button>
+              {signOut.isError && <div className="mt-3"><ErrorMessage error={signOut.error} /></div>}
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  )
+}

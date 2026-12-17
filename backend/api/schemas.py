@@ -4,7 +4,7 @@ shapes documented in docs/BUILD_PLAN.md and are passed through as objects."""
 from datetime import date
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 JobStatus = Literal["queued", "running", "done", "failed"]
 DraftKind = Literal["insurer_complaint", "ombudsman_complaint"]
@@ -122,24 +122,113 @@ class CaseSummary(BaseModel):
     approvals_pending: int = 0
 
 
+class Action(BaseModel):
+    action: str = Field(description="What can be done now (ids: GET /api/rules is not needed; see deadlines.py)")
+    why: str | None = None
+    rule: str | None = Field(None, description="Deadline rule that allows it (GET /api/rules -> deadline_rules)")
+    draft: DraftKind | None = Field(None, description="For approve_draft: which draft")
+
+
+class Warning(BaseModel):
+    warning: str
+    rule: str | None = None
+
+
+class DraftParagraph(BaseModel):
+    purpose: str
+    text: str
+    citations: list["Citation"] = []
+
+
+class RemovedParagraph(BaseModel):
+    purpose: str | None = None
+    text: str
+    why: list[str] = Field([], description="Why it was left out (no source supports it, typed numbers...)")
+
+
+class Draft(BaseModel):
+    """A letter written by the drafter, checked by code. The user approves it and sends it themselves."""
+    model_config = ConfigDict(extra="allow")
+    kind: DraftKind
+    status: Literal["draft", "approved"]
+    version: int
+    subject: str = ""
+    paragraphs: list[DraftParagraph] = []
+    removed: list[RemovedParagraph] = []
+    placeholders_left: list[str] = Field([], description="Blanks like [POLICY NUMBER] for the user to fill in")
+    problems: list[str] = []
+    text: str = Field("", description="The whole letter as plain text")
+    approved_on: date | None = None
+    drafted_on: date | None = None
+
+
+class AdviceReason(BaseModel):
+    text: str
+    rule: str | None = None
+    quote: str | None = None
+
+
+class AdviceOption(BaseModel):
+    action: str
+    what_it_involves: str
+    by: str | None = None
+
+
+class AdviceRecommendation(BaseModel):
+    action: str
+    reasons: list[AdviceReason] = []
+
+
+class Advice(BaseModel):
+    """The advisor's plain-words explanation of the open options (it can only recommend an open action)."""
+    model_config = ConfigDict(extra="allow")
+    stage: str | None = None
+    explanation: str = ""
+    options: list[AdviceOption] = []
+    recommendation: AdviceRecommendation | None = None
+
+
+class ReplyReason(BaseModel):
+    reason: str
+    new: bool = False
+    citation: "Citation"
+
+
+class ReplyReading(BaseModel):
+    """What the reply reader found in the insurer's letter. Nothing is recorded until the user confirms
+    proposed_event (edited if needed) by posting it to /events."""
+    model_config = ConfigDict(extra="allow")
+    outcome: Literal["resolved", "partly", "rejected", "unclear"]
+    amount_offered_inr: float | None = None
+    ombudsman_details_given: bool = False
+    reasons: list[ReplyReason] = []
+    new_grounds: list[ReplyReason] = []
+    reply_date: date | None = None
+    reply_date_text: str = ""
+    dropped: int = 0
+    needs_confirmation: list[str] = []
+    proposed_event: dict[str, Any]
+
+
 class Lifecycle(BaseModel):
     """Where the case stands (worked out by code from the events and today's date)."""
     waiting: bool
     today: date | None = None
     stage: str
     deadlines: list[Deadline] = []
-    actions: list[dict[str, Any]] = []
-    warnings: list[dict[str, Any]] = []
+    actions: list[Action] = []
+    warnings: list[Warning] = []
     assumptions: list[str] = []
     recommendation: str | None = None
     penalty_due_inr: float = 0
     amounts: dict[str, Any] | None = None
     last_error: list[str] = []
     events: list[dict[str, Any]] = []
-    drafts: dict[str, dict[str, Any]] = {}
-    advice: dict[str, Any] | None = None
-    reply_reading: dict[str, Any] | None = None
+    drafts: dict[str, Draft] = {}
+    advice: Advice | None = None
+    reply_reading: ReplyReading | None = None
     documents: list[str] = Field([], description="Names of letters the user pasted (e.g. insurer_reply)")
+    letters: dict[str, str] = Field({}, description="Their text, by name (citations with that source quote it)")
     log: list[dict[str, Any]] = []
 
 
@@ -149,6 +238,131 @@ class Stay(BaseModel):
     known: bool
     met_24h: bool | None = None
     text: str
+
+
+# ---------- the team's answer (shapes made by backend/graph/team.py; extra fields are kept) ----------
+class _Open(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+
+class Citation(_Open):
+    """A case quote has source="case"; a document quote has chunk_id, page and document;
+    a letter the user pasted has source set to its name (e.g. insurer_reply). Empty quote: none was given."""
+    quote: str = ""
+    source: str | None = None
+    chunk_id: str | None = None
+    page: int | None = None
+    document: str | None = None
+
+
+class Ground(_Open):
+    ground: str
+    explanation: str | None = None
+    citation: Citation | None = None
+
+
+class RuleUsed(_Open):
+    rule: str
+    explanation: str | None = None
+    citation: Citation | None = None
+
+
+class MedicalFinding(_Open):
+    point: str
+    finding: str | None = None
+    quote: str
+    source: Literal["record", "insurer_claim", "patient_claim"]
+
+
+class MedicalEvidence(_Open):
+    findings: list[MedicalFinding] | None = None
+    missing: list[str] | None = None
+
+
+class PolicyPassage(_Open):
+    rule: str
+    helps: str | None = None
+    chunk_id: str
+    quote: str
+    document: str | None = None
+    page: int | None = None
+    applies_because: str | None = None
+
+
+class Evidence(_Open):
+    medical: MedicalEvidence | None = None
+    policy: list[PolicyPassage] = []
+
+
+class DebatePoint(_Open):
+    ground: str
+    claim: str
+    citation: Citation | None = None
+
+
+class DebateSide(_Open):
+    side: str
+    points: list[DebatePoint] = []
+    weakness: str | None = None
+
+
+class RebuttalAnswer(_Open):
+    to: int = Field(description="Number of the other side's point (1 = first)")
+    response: str
+    citation: Citation | None = None
+    unsupported_quote: bool = False
+
+
+class Rebuttal(_Open):
+    answers: list[RebuttalAnswer] = []
+    concedes: list[int] = []
+
+
+class Rebuttals(_Open):
+    patient: Rebuttal | None = Field(None, description="The policyholder's answers to the insurer's points")
+    insurer: Rebuttal | None = Field(None, description="The insurer's answers to the policyholder's points")
+
+
+class Debate(_Open):
+    patient: DebateSide | None = None
+    insurer: DebateSide | None = None
+    rebuttals: Rebuttals | None = None
+
+
+class VerifierCheck(_Open):
+    item: str = Field(description="G1, G2... for grounds, R1, R2... for rules, in order")
+    name: str | None = None
+    verdict: Literal["supports", "partly", "does_not_support"]
+    reason: str | None = None
+
+
+class Verification(_Open):
+    checks: list[VerifierCheck] = []
+    ignored_records: list[str] = []
+    problems: list[str] = []
+
+
+class Assessment(_Open):
+    decision: Literal["contest", "accept"] | None = None
+    summary: str | None = None
+    confidence: str | None = None
+    grounds: list[Ground] = []
+    rules: list[RuleUsed] = []
+    unresolved_problems: list[str] = []
+    cost_usd: float | None = None
+    evidence: Evidence | None = None
+    debate: Debate | None = None
+    verification: Verification | None = None
+    judge_rounds: int | None = None
+    team_log: list[dict[str, Any]] = []
+    trace_url: str | None = None
+
+    @field_validator("grounds", "rules", mode="before")
+    @classmethod
+    def _names_only(cls, items, info):
+        """Older answers list rules (or grounds) by name only."""
+        key = "rule" if info.field_name == "rules" else "ground"
+        return [{key: i} if isinstance(i, str) else i for i in items or []]
 
 
 class CaseDetail(BaseModel):
@@ -161,7 +375,9 @@ class CaseDetail(BaseModel):
     next_deadline: NextDeadline | None = Field(None, description="Soonest open or overdue deadline, counted from today")
     job_status: JobStatus
     job_error: str | None = None
-    assessment: dict[str, Any] | None = Field(None, description="The team's full answer")
+    case_text: str = Field(description="The case as the agents read it; case citations quote this text")
+    trace_url: str | None = Field(None, description="The assessment's trace in Langfuse, when tracing is on")
+    assessment: Assessment | None = Field(None, description="The team's full answer")
     lifecycle: Lifecycle | None = Field(None, description="Present once the assessment is done")
 
 
@@ -198,9 +414,40 @@ class ApprovalRow(BaseModel):
     version: int | None = None
     subject: str | None = None
     for_action: str | None = None
+    drafted_on: date | None = None
+
+
+class DeadlineRule(BaseModel):
+    says: str
+    chunk_id: str | None = Field(None, description="The passage it comes from (GET /api/sources/{chunk_id})")
+    quote: str | None = None
+    source_note: str | None = Field(None, description="Where it comes from, when that is not in the index")
+
+
+class Rules(BaseModel):
+    deadline_rules: dict[str, DeadlineRule]
+    event_kinds: dict[str, dict[str, Any]]
+    patient_grounds: dict[str, str] = Field(description="Grounds for contesting: id -> plain words")
+    insurer_grounds: dict[str, str] = Field(description="Grounds for the rejection: id -> plain words")
+    policy_rules: dict[str, str]
+    medical_points: dict[str, str] = Field(description="What the medical evidence agent looks for")
 
 
 class Health(BaseModel):
     ok: bool
     fake_agents: bool
     today: date
+    simulated_today_allowed: bool = False
+    model_strong: str = ""
+    model_fast: str = ""
+    password_required: bool = False
+    signed_in: bool = True
+    storage_temporary: bool = Field(False, description="True on Cloud Run: cases are lost when it restarts.")
+
+
+class LoginIn(BaseModel):
+    password: str = Field(max_length=200)
+
+
+for _model in (DraftParagraph, ReplyReason, Draft, ReplyReading, Lifecycle):
+    _model.model_rebuild()

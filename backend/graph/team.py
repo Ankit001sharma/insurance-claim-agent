@@ -15,7 +15,7 @@ from langgraph.graph import END, StateGraph
 
 from backend.agents import debate, medical_evidence, policy_researcher, single_agent, verifier
 from backend.graph.briefing import render as render_briefing, render_debate
-from backend.core.tracing import case_trace, flush, span
+from backend.core.tracing import case_trace, current_trace_url, flush, span
 from backend.graph.state import CaseFile, entry, new_case_file
 from backend.rules.stay import stay_facts
 
@@ -232,6 +232,7 @@ def run_streaming(case_input: dict, on_step=None, decide_fn=None, chat_fn=None, 
                     for step in (update or {}).get("log") or []:
                         on_step(step)
         answer = _answer(cf)
+        answer["trace_url"] = current_trace_url()
         root.update(output={"decision": answer.get("decision"), "problems": answer["unresolved_problems"]})
     flush()
     return answer

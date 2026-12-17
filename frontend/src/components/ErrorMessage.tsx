@@ -2,7 +2,9 @@ import { ApiError } from '../api/client'
 
 export function ErrorMessage({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   const text =
-    error instanceof ApiError ? error.message : 'Could not reach the server. Is the API running on port 8000?'
+    error instanceof ApiError
+      ? error.message
+      : 'Could not reach Claim Fighter. Check your internet connection, then try again.'
   return (
     <div role="alert" className="rounded-card border border-chip-red-bg bg-chip-red-bg p-4 text-chip-red">
       <p>{text}</p>

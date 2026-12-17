@@ -4,6 +4,43 @@
  */
 
 export interface paths {
+    "/api/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Login
+         * @description Checks the password and sets the session cookie. With no password set there is nothing to do.
+         */
+        post: operations["login_api_login_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Logout */
+        post: operations["logout_api_logout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/cases": {
         parameters: {
             query?: never;
@@ -227,7 +264,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Health */
+        /**
+         * Health
+         * @description Open to everyone: whether sign-in is needed, and the settings shown on the Settings page.
+         */
         get: operations["health_api_health_get"];
         put?: never;
         post?: never;
@@ -266,7 +306,7 @@ export interface paths {
         };
         /**
          * Rules
-         * @description Deadline rules (with sources and effective dates), event kinds, and the grounds/rules vocabulary.
+         * @description Deadline rules (with sources and effective dates), event kinds, grounds/rules vocabulary, medical points.
          */
         get: operations["rules_api_rules_get"];
         put?: never;
@@ -321,6 +361,75 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Action */
+        Action: {
+            /**
+             * Action
+             * @description What can be done now (ids: GET /api/rules is not needed; see deadlines.py)
+             */
+            action: string;
+            /** Why */
+            why?: string | null;
+            /**
+             * Rule
+             * @description Deadline rule that allows it (GET /api/rules -> deadline_rules)
+             */
+            rule?: string | null;
+            /**
+             * Draft
+             * @description For approve_draft: which draft
+             */
+            draft?: ("insurer_complaint" | "ombudsman_complaint") | null;
+        };
+        /**
+         * Advice
+         * @description The advisor's plain-words explanation of the open options (it can only recommend an open action).
+         */
+        Advice: {
+            /** Stage */
+            stage?: string | null;
+            /**
+             * Explanation
+             * @default
+             */
+            explanation: string;
+            /**
+             * Options
+             * @default []
+             */
+            options: components["schemas"]["AdviceOption"][];
+            recommendation?: components["schemas"]["AdviceRecommendation"] | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /** AdviceOption */
+        AdviceOption: {
+            /** Action */
+            action: string;
+            /** What It Involves */
+            what_it_involves: string;
+            /** By */
+            by?: string | null;
+        };
+        /** AdviceReason */
+        AdviceReason: {
+            /** Text */
+            text: string;
+            /** Rule */
+            rule?: string | null;
+            /** Quote */
+            quote?: string | null;
+        };
+        /** AdviceRecommendation */
+        AdviceRecommendation: {
+            /** Action */
+            action: string;
+            /**
+             * Reasons
+             * @default []
+             */
+            reasons: components["schemas"]["AdviceReason"][];
+        };
         /** ApprovalRow */
         ApprovalRow: {
             /** Case Id */
@@ -338,6 +447,50 @@ export interface components {
             subject?: string | null;
             /** For Action */
             for_action?: string | null;
+            /** Drafted On */
+            drafted_on?: string | null;
+        };
+        /** Assessment */
+        Assessment: {
+            /** Decision */
+            decision?: ("contest" | "accept") | null;
+            /** Summary */
+            summary?: string | null;
+            /** Confidence */
+            confidence?: string | null;
+            /**
+             * Grounds
+             * @default []
+             */
+            grounds: components["schemas"]["Ground"][];
+            /**
+             * Rules
+             * @default []
+             */
+            rules: components["schemas"]["RuleUsed"][];
+            /**
+             * Unresolved Problems
+             * @default []
+             */
+            unresolved_problems: string[];
+            /** Cost Usd */
+            cost_usd?: number | null;
+            evidence?: components["schemas"]["Evidence"] | null;
+            debate?: components["schemas"]["Debate"] | null;
+            verification?: components["schemas"]["Verification"] | null;
+            /** Judge Rounds */
+            judge_rounds?: number | null;
+            /**
+             * Team Log
+             * @default []
+             */
+            team_log: {
+                [key: string]: unknown;
+            }[];
+            /** Trace Url */
+            trace_url?: string | null;
+        } & {
+            [key: string]: unknown;
         };
         /** CaseDetail */
         CaseDetail: {
@@ -364,12 +517,17 @@ export interface components {
             /** Job Error */
             job_error?: string | null;
             /**
-             * Assessment
-             * @description The team's full answer
+             * Case Text
+             * @description The case as the agents read it; case citations quote this text
              */
-            assessment?: {
-                [key: string]: unknown;
-            } | null;
+            case_text: string;
+            /**
+             * Trace Url
+             * @description The assessment's trace in Langfuse, when tracing is on
+             */
+            trace_url?: string | null;
+            /** @description The team's full answer */
+            assessment?: components["schemas"]["Assessment"] | null;
             /** @description Present once the assessment is done */
             lifecycle?: components["schemas"]["Lifecycle"] | null;
         };
@@ -400,6 +558,28 @@ export interface components {
              * @default 0
              */
             approvals_pending: number;
+        };
+        /**
+         * Citation
+         * @description A case quote has source="case"; a document quote has chunk_id, page and document;
+         *     a letter the user pasted has source set to its name (e.g. insurer_reply). Empty quote: none was given.
+         */
+        Citation: {
+            /**
+             * Quote
+             * @default
+             */
+            quote: string;
+            /** Source */
+            source?: string | null;
+            /** Chunk Id */
+            chunk_id?: string | null;
+            /** Page */
+            page?: number | null;
+            /** Document */
+            document?: string | null;
+        } & {
+            [key: string]: unknown;
         };
         /** Created */
         Created: {
@@ -472,6 +652,123 @@ export interface components {
             /** Note */
             note?: string | null;
         };
+        /** DeadlineRule */
+        DeadlineRule: {
+            /** Says */
+            says: string;
+            /**
+             * Chunk Id
+             * @description The passage it comes from (GET /api/sources/{chunk_id})
+             */
+            chunk_id?: string | null;
+            /** Quote */
+            quote?: string | null;
+            /**
+             * Source Note
+             * @description Where it comes from, when that is not in the index
+             */
+            source_note?: string | null;
+        };
+        /** Debate */
+        Debate: {
+            patient?: components["schemas"]["DebateSide"] | null;
+            insurer?: components["schemas"]["DebateSide"] | null;
+            rebuttals?: components["schemas"]["Rebuttals"] | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /** DebatePoint */
+        DebatePoint: {
+            /** Ground */
+            ground: string;
+            /** Claim */
+            claim: string;
+            citation?: components["schemas"]["Citation"] | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /** DebateSide */
+        DebateSide: {
+            /** Side */
+            side: string;
+            /**
+             * Points
+             * @default []
+             */
+            points: components["schemas"]["DebatePoint"][];
+            /** Weakness */
+            weakness?: string | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /**
+         * Draft
+         * @description A letter written by the drafter, checked by code. The user approves it and sends it themselves.
+         */
+        Draft: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "insurer_complaint" | "ombudsman_complaint";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "approved";
+            /** Version */
+            version: number;
+            /**
+             * Subject
+             * @default
+             */
+            subject: string;
+            /**
+             * Paragraphs
+             * @default []
+             */
+            paragraphs: components["schemas"]["DraftParagraph"][];
+            /**
+             * Removed
+             * @default []
+             */
+            removed: components["schemas"]["RemovedParagraph"][];
+            /**
+             * Placeholders Left
+             * @description Blanks like [POLICY NUMBER] for the user to fill in
+             * @default []
+             */
+            placeholders_left: string[];
+            /**
+             * Problems
+             * @default []
+             */
+            problems: string[];
+            /**
+             * Text
+             * @description The whole letter as plain text
+             * @default
+             */
+            text: string;
+            /** Approved On */
+            approved_on?: string | null;
+            /** Drafted On */
+            drafted_on?: string | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /** DraftParagraph */
+        DraftParagraph: {
+            /** Purpose */
+            purpose: string;
+            /** Text */
+            text: string;
+            /**
+             * Citations
+             * @default []
+             */
+            citations: components["schemas"]["Citation"][];
+        };
         /**
          * EventIn
          * @description Something that happened (kinds and their fields: GET /api/rules -> event_kinds).
@@ -508,6 +805,17 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** Evidence */
+        Evidence: {
+            medical?: components["schemas"]["MedicalEvidence"] | null;
+            /**
+             * Policy
+             * @default []
+             */
+            policy: components["schemas"]["PolicyPassage"][];
+        } & {
+            [key: string]: unknown;
+        };
         /** Facts */
         Facts: {
             /**
@@ -534,6 +842,16 @@ export interface components {
             /** Amount Claimed Inr */
             amount_claimed_inr?: number | null;
         };
+        /** Ground */
+        Ground: {
+            /** Ground */
+            ground: string;
+            /** Explanation */
+            explanation?: string | null;
+            citation?: components["schemas"]["Citation"] | null;
+        } & {
+            [key: string]: unknown;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -550,6 +868,37 @@ export interface components {
              * Format: date
              */
             today: string;
+            /**
+             * Simulated Today Allowed
+             * @default false
+             */
+            simulated_today_allowed: boolean;
+            /**
+             * Model Strong
+             * @default
+             */
+            model_strong: string;
+            /**
+             * Model Fast
+             * @default
+             */
+            model_fast: string;
+            /**
+             * Password Required
+             * @default false
+             */
+            password_required: boolean;
+            /**
+             * Signed In
+             * @default true
+             */
+            signed_in: boolean;
+            /**
+             * Storage Temporary
+             * @description True on Cloud Run: cases are lost when it restarts.
+             * @default false
+             */
+            storage_temporary: boolean;
         };
         /**
          * Lifecycle
@@ -571,16 +920,12 @@ export interface components {
              * Actions
              * @default []
              */
-            actions: {
-                [key: string]: unknown;
-            }[];
+            actions: components["schemas"]["Action"][];
             /**
              * Warnings
              * @default []
              */
-            warnings: {
-                [key: string]: unknown;
-            }[];
+            warnings: components["schemas"]["Warning"][];
             /**
              * Assumptions
              * @default []
@@ -614,18 +959,10 @@ export interface components {
              * @default {}
              */
             drafts: {
-                [key: string]: {
-                    [key: string]: unknown;
-                };
+                [key: string]: components["schemas"]["Draft"];
             };
-            /** Advice */
-            advice?: {
-                [key: string]: unknown;
-            } | null;
-            /** Reply Reading */
-            reply_reading?: {
-                [key: string]: unknown;
-            } | null;
+            advice?: components["schemas"]["Advice"] | null;
+            reply_reading?: components["schemas"]["ReplyReading"] | null;
             /**
              * Documents
              * @description Names of letters the user pasted (e.g. insurer_reply)
@@ -633,12 +970,50 @@ export interface components {
              */
             documents: string[];
             /**
+             * Letters
+             * @description Their text, by name (citations with that source quote it)
+             * @default {}
+             */
+            letters: {
+                [key: string]: string;
+            };
+            /**
              * Log
              * @default []
              */
             log: {
                 [key: string]: unknown;
             }[];
+        };
+        /** LoginIn */
+        LoginIn: {
+            /** Password */
+            password: string;
+        };
+        /** MedicalEvidence */
+        MedicalEvidence: {
+            /** Findings */
+            findings?: components["schemas"]["MedicalFinding"][] | null;
+            /** Missing */
+            missing?: string[] | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /** MedicalFinding */
+        MedicalFinding: {
+            /** Point */
+            point: string;
+            /** Finding */
+            finding?: string | null;
+            /** Quote */
+            quote: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "record" | "insurer_claim" | "patient_claim";
+        } & {
+            [key: string]: unknown;
         };
         /**
          * NewCase
@@ -707,6 +1082,25 @@ export interface components {
             /** Days Late */
             days_late?: number | null;
         };
+        /** PolicyPassage */
+        PolicyPassage: {
+            /** Rule */
+            rule: string;
+            /** Helps */
+            helps?: string | null;
+            /** Chunk Id */
+            chunk_id: string;
+            /** Quote */
+            quote: string;
+            /** Document */
+            document?: string | null;
+            /** Page */
+            page?: number | null;
+            /** Applies Because */
+            applies_because?: string | null;
+        } & {
+            [key: string]: unknown;
+        };
         /** ProgressRow */
         ProgressRow: {
             /** Seq */
@@ -725,6 +1119,61 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** Rebuttal */
+        Rebuttal: {
+            /**
+             * Answers
+             * @default []
+             */
+            answers: components["schemas"]["RebuttalAnswer"][];
+            /**
+             * Concedes
+             * @default []
+             */
+            concedes: number[];
+        } & {
+            [key: string]: unknown;
+        };
+        /** RebuttalAnswer */
+        RebuttalAnswer: {
+            /**
+             * To
+             * @description Number of the other side's point (1 = first)
+             */
+            to: number;
+            /** Response */
+            response: string;
+            citation?: components["schemas"]["Citation"] | null;
+            /**
+             * Unsupported Quote
+             * @default false
+             */
+            unsupported_quote: boolean;
+        } & {
+            [key: string]: unknown;
+        };
+        /** Rebuttals */
+        Rebuttals: {
+            /** @description The policyholder's answers to the insurer's points */
+            patient?: components["schemas"]["Rebuttal"] | null;
+            /** @description The insurer's answers to the policyholder's points */
+            insurer?: components["schemas"]["Rebuttal"] | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /** RemovedParagraph */
+        RemovedParagraph: {
+            /** Purpose */
+            purpose?: string | null;
+            /** Text */
+            text: string;
+            /**
+             * Why
+             * @description Why it was left out (no source supports it, typed numbers...)
+             * @default []
+             */
+            why: string[];
+        };
         /**
          * ReplyIn
          * @example {
@@ -736,6 +1185,69 @@ export interface components {
             text: string;
         };
         /**
+         * ReplyReading
+         * @description What the reply reader found in the insurer's letter. Nothing is recorded until the user confirms
+         *     proposed_event (edited if needed) by posting it to /events.
+         */
+        ReplyReading: {
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "resolved" | "partly" | "rejected" | "unclear";
+            /** Amount Offered Inr */
+            amount_offered_inr?: number | null;
+            /**
+             * Ombudsman Details Given
+             * @default false
+             */
+            ombudsman_details_given: boolean;
+            /**
+             * Reasons
+             * @default []
+             */
+            reasons: components["schemas"]["ReplyReason"][];
+            /**
+             * New Grounds
+             * @default []
+             */
+            new_grounds: components["schemas"]["ReplyReason"][];
+            /** Reply Date */
+            reply_date?: string | null;
+            /**
+             * Reply Date Text
+             * @default
+             */
+            reply_date_text: string;
+            /**
+             * Dropped
+             * @default 0
+             */
+            dropped: number;
+            /**
+             * Needs Confirmation
+             * @default []
+             */
+            needs_confirmation: string[];
+            /** Proposed Event */
+            proposed_event: {
+                [key: string]: unknown;
+            };
+        } & {
+            [key: string]: unknown;
+        };
+        /** ReplyReason */
+        ReplyReason: {
+            /** Reason */
+            reason: string;
+            /**
+             * New
+             * @default false
+             */
+            new: boolean;
+            citation: components["schemas"]["Citation"];
+        };
+        /**
          * RevisionIn
          * @example {
          *       "note": "Mention the doctor's certificate."
@@ -744,6 +1256,54 @@ export interface components {
         RevisionIn: {
             /** Note */
             note: string;
+        };
+        /** RuleUsed */
+        RuleUsed: {
+            /** Rule */
+            rule: string;
+            /** Explanation */
+            explanation?: string | null;
+            citation?: components["schemas"]["Citation"] | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /** Rules */
+        Rules: {
+            /** Deadline Rules */
+            deadline_rules: {
+                [key: string]: components["schemas"]["DeadlineRule"];
+            };
+            /** Event Kinds */
+            event_kinds: {
+                [key: string]: {
+                    [key: string]: unknown;
+                };
+            };
+            /**
+             * Patient Grounds
+             * @description Grounds for contesting: id -> plain words
+             */
+            patient_grounds: {
+                [key: string]: string;
+            };
+            /**
+             * Insurer Grounds
+             * @description Grounds for the rejection: id -> plain words
+             */
+            insurer_grounds: {
+                [key: string]: string;
+            };
+            /** Policy Rules */
+            policy_rules: {
+                [key: string]: string;
+            };
+            /**
+             * Medical Points
+             * @description What the medical evidence agent looks for
+             */
+            medical_points: {
+                [key: string]: string;
+            };
         };
         /** Source */
         Source: {
@@ -791,6 +1351,52 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
+        /** Verification */
+        Verification: {
+            /**
+             * Checks
+             * @default []
+             */
+            checks: components["schemas"]["VerifierCheck"][];
+            /**
+             * Ignored Records
+             * @default []
+             */
+            ignored_records: string[];
+            /**
+             * Problems
+             * @default []
+             */
+            problems: string[];
+        } & {
+            [key: string]: unknown;
+        };
+        /** VerifierCheck */
+        VerifierCheck: {
+            /**
+             * Item
+             * @description G1, G2... for grounds, R1, R2... for rules, in order
+             */
+            item: string;
+            /** Name */
+            name?: string | null;
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "supports" | "partly" | "does_not_support";
+            /** Reason */
+            reason?: string | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /** Warning */
+        Warning: {
+            /** Warning */
+            warning: string;
+            /** Rule */
+            rule?: string | null;
+        };
     };
     responses: never;
     parameters: never;
@@ -800,6 +1406,55 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    login_api_login_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    logout_api_logout_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     list_cases_api_cases_get: {
         parameters: {
             query?: never;
@@ -1071,9 +1726,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["ReplyReading"];
                 };
             };
             /** @description Validation Error */
@@ -1105,9 +1758,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["Draft"];
                 };
             };
             /** @description Validation Error */
@@ -1255,9 +1906,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["Rules"];
                 };
             };
         };

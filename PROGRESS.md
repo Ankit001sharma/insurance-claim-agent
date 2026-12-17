@@ -350,6 +350,96 @@ How to run (two terminals, PowerShell):
   1) $env:AGENTS_FAKE = "1"; uvicorn backend.api.main:app --reload --port 8000
   2) cd frontend; npm install; npm run dev      -> http://localhost:5173
 
+## 17 Dec - Day 23: case workspace (decision, evidence, debate, verifier, source drawer)
+Done when: met. Checked in headless Edge driven over the DevTools protocol, at 1280px and 390px (phone):
+all 8 citations of a fake-assessed case open the drawer on the right passage with the quoted words
+marked, focus moves into the drawer, Esc closes it and focus returns to the chip; no sideways scrolling at
+390px; debate tabs work on the phone. The browser's highlighter also marks all 309 citations from the real
+team runs that the backend accepts. Build and lint clean; 165 Python tests pass.
+- Case page: header (breadcrumbs, title, stage/decision/insurer chips, primary action button from the first
+  open action), 4 summary cards, then two columns. Left: decision (grounds and rules in plain words, verifier
+  badge per item, unresolved problems), evidence (records / insurer only / policyholder only / missing),
+  debate (P1.. / I1.. with the other side's reply or "Conceded", admitted weaknesses; tabs on phones), what
+  the agents did (+ Langfuse link). Right: path to resolution, next actions, warnings (rule links),
+  documents placeholder, case facts.
+- One CitationChip everywhere; drawer fetches /api/sources/{chunk_id} (document, page, in force from) or
+  shows the case text, and marks the quote with the same normalisation as backend norm() (incl. " | ").
+- API: the full assessment now has typed schemas (all 1,408 saved answers in evals/runs validate; older
+  answers that list rules by name are accepted); the case also returns `case_text` (what the agents quoted)
+  and `trace_url` (Langfuse link, saved with new team answers when tracing is on); /api/rules is typed and
+  lists the medical points.
+- Fixed: the page could scroll past the layout (screen-reader text inside <main> escaped it).
+Team eval (owner's run, 17 Dec, dev; single_agent baseline is from 15 Dec, before the B10 edits):
+  decisions 79.2% (single agent 83.3%), grounds recall 0.55 (0.76), precision 0.50 (0.66), rules recall
+  0.58 (0.60), cost $0.34 vs $0.14 for 24 cases. Broke HNR-016; both wrong on HNR-014/018/019/020.
+  So the team is not better than the single agent yet. Re-run single_agent on dev for a fair comparison.
+  The held-out team run has no report yet (stopped part way?).
+Note: during the checks my test API could not start (your own API was on port 8000), so a synthetic test
+case CF-0001 ("Star Health: Acute gastroenteritis with dehydration") was created in your local data/app/.
+
+## 17 Dec - Day 24: deadlines, events, reply reading, draft review, approvals
+Done when: met. A whole case was taken from rejection to closed, in the browser only (headless Edge over the
+DevTools protocol, fake agents, a separate API on port 8765 with its own data folder): new case → live
+assessment → insurer complaint draft (citation chips, blanks filled locally) → approved → "complaint sent"
+recorded from the suggestion → insurer's reply pasted and read (rejected again, letter date, Ombudsman
+details) → confirmed → Ombudsman draft approved → filed → award (allowed) → insurer paid → "This case is
+closed", chip "Closed: paid". No page errors. Draft page and case page checked at 390px: no sideways
+scrolling. Build and lint clean; 166 Python tests pass (new: the same whole case through the API).
+- Case page right column: path, next actions (why, rule link, recommended option from the escalation advisor,
+  "Open the draft" or "Record it when done"), deadlines (date, Met/Missed/days left, who acts, what happens if
+  missed in red, rule source chip, warnings, assumptions), "What happened" (event history, Re-check today,
+  tabs: record an event / paste the insurer's reply), documents, case facts. The primary button links here.
+- Reply reading: the reader's answer is shown with every reason quoted from the letter (chip opens the
+  pasted letter in the drawer); nothing is recorded until the user checks the proposed event and confirms.
+- Draft page: the letter with blanks highlighted and a citation chip per paragraph, removed paragraphs and
+  problems listed, Approve / Ask for changes (what to change → new version), Copy and Download .txt. Blank
+  fields stay in the browser tab and are never sent. After approval it says what to do and which event to
+  record; nothing is ever sent for the user.
+- New pages: Approvals (newest first, with draft date), Deadlines (all open cases), Rules library (each rule
+  with its source and effective date; links from elsewhere jump to the rule).
+- API: typed actions, warnings, drafts, advice and reply reading in the case's lifecycle; the lifecycle
+  returns the pasted letters (`letters`) so citations to the insurer's reply open; drafts record
+  `drafted_on`. Vite proxy target can be changed with `API_URL` (default http://localhost:8000).
+- Fixed: the "Recorded" message did not appear after confirming a reply (the form closed before its
+  callback ran; now awaits the result).
+
+## 17 Dec - Day 25: polish, sign-in, Docker, Cloud Run
+Done when: partly met. The container builds and works locally (Docker Desktop): sign-in, the web app
+served by the API (deep links such as /cases/CF-0001 load), a fake case assessed with its complaint draft
+waiting for approval, the search index inside the image, no .env / data/app / data/raw in it, runs as a
+non-root user, and refuses to start without a password. **Still to do by the owner:** the Cloud Run
+steps in docs/DEPLOY.md (new project, secrets, build, deploy), then open the URL, sign in, one fake case
+and one real case. 173 Python tests pass; build and lint clean.
+- Sign-in: APP_PASSWORD + SESSION_SECRET (env). POST /api/login sets an http-only, Secure,
+  SameSite=Strict cookie holding an expiry and an HMAC-SHA256 signature (standard library only, no new
+  package); a new password or secret signs everyone out. Every /api route except health, login and logout
+  answers 401 without it; a wrong password waits 1 s. No password → the app will not start unless
+  ALLOW_NO_PASSWORD=1. Web app: sign-in page (returns to the page you asked for, only within the app),
+  any 401 sends you there, Sign out on Settings. Checked in headless Edge at 1280px and 390px.
+- Polish: Settings page (agents fake or real, both models, today as the app sees it, simulated date
+  allowed or not, storage, sign-in; warning that cases are temporary when running on Cloud Run); a title
+  on every page; skeleton placeholders while loading; plain-words errors (no "port 8000"; 5xx and 404
+  explained); every text colour pair measured at 5.4:1 or better; focus outlines were already in place.
+- Container: Dockerfile (Node 24 builds the web app (Node 20 reached end of life in April 2026);
+  Python 3.12 slim runs the API, which serves frontend/dist with index.html for app routes), .dockerignore,
+  and .gcloudignore (without it gcloud would follow .gitignore and leave out data/processed/, the index).
+- docs/DEPLOY.md: exact PowerShell commands for a new project in asia-south1: services, Artifact Registry,
+  secrets (written without a trailing newline), a service account that can only read them, Cloud Build,
+  deploy with min 0 / max 1 instances, 1 GiB, plus `--no-cpu-throttling` (an assessment runs after the
+  create request has answered; without it Cloud Run starves it of CPU) and a 1-hour timeout (live view).
+- **Your local .env needs `ALLOW_NO_PASSWORD=1`** (or a password and secret), or `uvicorn` will refuse to
+  start.
+
+## State at end of Day 25
+- Agents: the full team (researcher, medical evidence, both advocates, rebuttal, judge, verifier),
+  drafter, reply reader and escalation advisor; every quote checked by code; deadlines in backend/rules/.
+- API (FastAPI) and web app (React): new case with live steps, case workspace with sources for every
+  citation, deadlines, events, reply reading, draft review and approval, approvals, rules library,
+  settings, sign-in. A case can be followed from rejection to closed in the browser.
+- Ships as one container for Cloud Run; cases there are temporary until Postgres (backlog item 1).
+- Quality: team 79.2% on dev vs single agent 83.3% (old baseline) — not better yet; re-run the baseline,
+  finish the held-out team run, then compare a stronger judge (backlog 4).
+
 ## Log
 - 14 Dec: first full run 79.2%. Fixes: required document citations, self-correction loop, stay hours by code.
 - 11 Dec: repo created (github.com/Ankit001sharma/insurance-claim-agent). Source files renamed. Day 6 done.

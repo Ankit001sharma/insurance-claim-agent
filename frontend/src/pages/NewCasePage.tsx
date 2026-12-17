@@ -7,8 +7,10 @@ import { Field } from '../components/Field'
 import { FormSection } from '../components/FormSection'
 import { Spinner } from '../components/Spinner'
 import { checkForm, EMPTY_FORM, localToday, toNewCase, type CaseForm, type FormErrors } from '../lib/caseForm'
+import { usePageTitle } from '../lib/usePageTitle'
 
 export function NewCasePage() {
+  usePageTitle('New case')
   const navigate = useNavigate()
   const health = useHealth()
   const create = useCreateCase()

@@ -1,0 +1,26 @@
+# Never in an image: secrets, live cases, raw source PDFs, eval runs, local tooling.
+.env
+.env.*
+.venv/
+venv/
+.git/
+.vscode/
+_to_delete/
+data/app/
+data/raw/
+data/cases/
+data/heldout_cases/
+data/synthetic_docs/
+data/scenarios/
+evals/
+tests/
+scripts/
+docs/
+**/node_modules/
+**/__pycache__/
+**/*.pyc
+.pytest_cache/
+frontend/dist/
+*.log
+*.msix
+*.exe

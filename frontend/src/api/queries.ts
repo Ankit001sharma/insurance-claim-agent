@@ -1,19 +1,38 @@
-// TanStack Query hooks. Cache keys: ["cases"], ["case", id], ["approvals"], ["health"].
+// TanStack Query hooks (cache keys below). Sign-in and sign-out drop the whole cache.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback } from 'react'
 import { api } from './client'
-import type { ApprovalRow, CaseDetail, CaseSummary, Created, Health, NewCase, ProgressRow } from './types'
+import type { ApprovalRow, CaseDetail, CaseSummary, Created, DeadlineRow, DraftKind, EventIn, Health, Lifecycle, LoginIn, NewCase, ProgressRow, ReplyReading, Rules, Source } from './types'
 
 export const keys = {
   cases: ['cases'] as const,
   case: (id: string) => ['case', id] as const,
   progress: (id: string) => ['progress', id] as const,
   approvals: ['approvals'] as const,
+  deadlines: ['deadlines'] as const,
   health: ['health'] as const,
+  rules: ['rules'] as const,
+  source: (chunkId: string) => ['source', chunkId] as const,
 }
 
 export function useHealth() {
   return useQuery({ queryKey: keys.health, queryFn: () => api<Health>('/api/health'), staleTime: 60_000 })
+}
+
+/** Grounds, rules and deadline rules in plain words (they change only with a new release). */
+export function useRules() {
+  return useQuery({ queryKey: keys.rules, queryFn: () => api<Rules>('/api/rules'), staleTime: Infinity })
+}
+
+/** One indexed passage (a citation's source). */
+export function useSource(chunkId: string | null) {
+  return useQuery({
+    queryKey: keys.source(chunkId ?? ''),
+    queryFn: () => api<Source>(`/api/sources/${encodeURIComponent(chunkId ?? '')}`),
+    enabled: Boolean(chunkId),
+    staleTime: Infinity,
+    retry: false,
+  })
 }
 
 export function useCases() {
@@ -52,6 +71,7 @@ function useInvalidateCase() {
         client.invalidateQueries({ queryKey: keys.progress(id) }),
         client.invalidateQueries({ queryKey: keys.cases }),
         client.invalidateQueries({ queryKey: keys.approvals }),
+        client.invalidateQueries({ queryKey: keys.deadlines }),
       ]),
     [client],
   )
@@ -73,4 +93,69 @@ export function useRetryAssessment(id: string) {
   })
 }
 
+export function useDeadlines() {
+  return useQuery({ queryKey: keys.deadlines, queryFn: () => api<DeadlineRow[]>('/api/deadlines') })
+}
+
+const casePath = (id: string) => `/api/cases/${encodeURIComponent(id)}`
+
+/** Record something that happened. A refused event comes back with last_error (nothing recorded). */
+export function useRecordEvent(id: string) {
+  const invalidate = useInvalidateCase()
+  return useMutation({
+    mutationFn: (event: EventIn) => api<Lifecycle>(`${casePath(id)}/events`, { method: 'POST', json: event }),
+    onSuccess: () => invalidate(id),
+  })
+}
+
+export function useRecheck(id: string) {
+  const invalidate = useInvalidateCase()
+  return useMutation({
+    mutationFn: () => api<Lifecycle>(`${casePath(id)}/check`, { method: 'POST' }),
+    onSuccess: () => invalidate(id),
+  })
+}
+
+/** Read the insurer's reply. Nothing is recorded: the user confirms the proposed event. */
+export function useReadReply(id: string) {
+  const invalidate = useInvalidateCase()
+  return useMutation({
+    mutationFn: (text: string) => api<ReplyReading>(`${casePath(id)}/reply`, { method: 'POST', json: { text } }),
+    onSuccess: () => invalidate(id),     // the letter is kept with the case, so its quotes can be shown
+  })
+}
+
+export function useApproveDraft(id: string, kind: DraftKind) {
+  const invalidate = useInvalidateCase()
+  return useMutation({
+    mutationFn: () => api<Lifecycle>(`${casePath(id)}/drafts/${kind}/approve`, { method: 'POST' }),
+    onSuccess: () => invalidate(id),
+  })
+}
+
+export function useReviseDraft(id: string, kind: DraftKind) {
+  const invalidate = useInvalidateCase()
+  return useMutation({
+    mutationFn: (note: string) => api<Lifecycle>(`${casePath(id)}/drafts/${kind}/revise`, { method: 'POST', json: { note } }),
+    onSuccess: () => invalidate(id),
+  })
+}
+
 export { useInvalidateCase }
+
+/** Sign in with the app's password. The API sets an http-only cookie; cached data is dropped. */
+export function useSignIn() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (password: string) => api<null>('/api/login', { method: 'POST', json: { password } satisfies LoginIn }),
+    onSuccess: () => queryClient.clear(),
+  })
+}
+
+export function useSignOut() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => api<null>('/api/logout', { method: 'POST' }),
+    onSuccess: () => queryClient.clear(),
+  })
+}

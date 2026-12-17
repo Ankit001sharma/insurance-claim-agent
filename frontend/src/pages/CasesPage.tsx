@@ -6,6 +6,7 @@ import { Empty } from '../components/Empty'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { Loading } from '../components/Loading'
 import { byNextDeadline } from '../lib/cases'
+import { usePageTitle } from '../lib/usePageTitle'
 
 function NewCaseButton() {
   return (
@@ -16,6 +17,7 @@ function NewCaseButton() {
 }
 
 export function CasesPage() {
+  usePageTitle('Cases')
   const cases = useCases()
   return (
     <section aria-labelledby="cases-title">

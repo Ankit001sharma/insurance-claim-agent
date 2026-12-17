@@ -35,6 +35,7 @@ def client(monkeypatch, tmp_path):
     monkeypatch.setenv("AGENTS_FAKE", "1")
     monkeypatch.setenv("ALLOW_SIMULATED_TODAY", "1")
     monkeypatch.setenv("TRACING", "off")
+    monkeypatch.delenv("APP_PASSWORD", raising=False)  # sign-in has its own tests (test_auth.py)
     monkeypatch.setattr("backend.core.llm.completion",
                         lambda *a, **k: pytest.fail("the API called a real model"))
     monkeypatch.setattr(store, "DB_PATH", tmp_path / "app.sqlite")
@@ -69,7 +70,10 @@ def _create(client, body=None) -> str:
 
 
 def test_health_shows_fake_agents_and_simulated_date(client):
-    assert client.get("/api/health").json() == {"ok": True, "fake_agents": True, "today": "2025-01-22"}
+    body = client.get("/api/health").json()
+    assert {k: body[k] for k in ("ok", "fake_agents", "today", "simulated_today_allowed")} == \
+        {"ok": True, "fake_agents": True, "today": "2025-01-22", "simulated_today_allowed": True}
+    assert body["password_required"] is False and body["signed_in"] is True and body["model_strong"]
 
 
 def test_create_stream_done_then_case_shows_decision_and_stage(client):
@@ -84,6 +88,9 @@ def test_create_stream_done_then_case_shows_decision_and_stage(client):
     case = client.get("/api/cases/CF-0001").json()
     assert case["job_status"] == "done" and case["assessment"]["decision"] == "contest"
     assert case["case_input"]["id"] == "CF-0001" and case["rejection_date"] == "2025-01-20"
+    assert case["case_text"].startswith("Insurer: Star Health") and case["trace_url"] is None
+    for ground in case["assessment"]["grounds"]:        # case quotes are found in the text the UI shows
+        assert ground["citation"]["quote"] in case["case_text"]
     assert case["stay"]["met_24h"] is True and "2 calendar days" in case["stay"]["text"]   # by backend/rules
     life = case["lifecycle"]
     assert life["stage"] == "rejected" and life["waiting"]
@@ -184,7 +191,7 @@ def test_approvals_list_drafts_until_approved(client):
     rows = client.get("/api/approvals").json()
     assert rows == [{"case_id": case_id, "case_title": "Star Health: Acute gastroenteritis",
                      "kind": "insurer_complaint", "version": 1, "subject": rows[0]["subject"],
-                     "for_action": "send_complaint_to_insurer"}]
+                     "for_action": "send_complaint_to_insurer", "drafted_on": "2025-01-22"}]
     draft = client.get(f"/api/cases/{case_id}/drafts/insurer_complaint").json()
     assert "Rs 48,500" in draft["text"]
     assert client.get(f"/api/cases/{case_id}/drafts/ombudsman_complaint").status_code == 404
@@ -228,7 +235,9 @@ def test_reply_is_read_but_not_recorded(client):
                                          "ombudsman_details_given": True, "amount_offered_inr": None}
     life = client.get(f"/api/cases/{case_id}").json()["lifecycle"]
     assert [e["kind"] for e in life["events"]] == ["rejection_received", "complaint_sent"]
-    assert life["documents"] == ["insurer_reply"]
+    assert life["documents"] == ["insurer_reply"] and life["letters"]["insurer_reply"] == letter
+    for reason in reading["reasons"]:                     # reasons quote the letter the UI can show
+        assert reason["citation"]["quote"] in life["letters"]["insurer_reply"]
 
 
 def test_simulated_date_header_ignored_unless_allowed(client, monkeypatch):
@@ -241,6 +250,7 @@ def test_rules_lists_deadline_rules_and_vocabulary(client):
     assert "insurer_resolve_14_days" in body["deadline_rules"]
     assert body["event_kinds"]["insurer_reply"]["outcomes"] == ["resolved", "partly", "rejected"]
     assert "active_treatment_given" in body["patient_grounds"]
+    assert "active_treatment" in body["medical_points"]
 
 
 def test_docs_list_every_route(client):
@@ -249,5 +259,38 @@ def test_docs_list_every_route(client):
               "/api/cases/{case_id}/retry", "/api/cases/{case_id}/events", "/api/cases/{case_id}/check",
               "/api/cases/{case_id}/reply", "/api/cases/{case_id}/drafts/{kind}",
               "/api/cases/{case_id}/drafts/{kind}/approve", "/api/cases/{case_id}/drafts/{kind}/revise",
-              "/api/sources/{chunk_id}", "/api/rules", "/api/deadlines", "/api/approvals"):
+              "/api/sources/{chunk_id}", "/api/rules", "/api/deadlines", "/api/approvals", "/api/login", "/api/logout"):
         assert p in paths, p
+
+
+def test_assessment_schema_accepts_older_answers():
+    from backend.api.schemas import Assessment
+    old = Assessment.model_validate({"decision": "contest", "rules": ["policy_24_hour_condition"],
+                                     "grounds": [{"ground": "emergency_admission", "citation": {"source": "case"}}]})
+    assert old.rules[0].rule == "policy_24_hour_condition" and old.grounds[0].citation.quote == ""
+
+
+def test_whole_case_from_rejection_to_paid(client):
+    """The Day 24 browser flow, through the API: every step the UI takes, all on fake agents."""
+    case_id = _create(client)
+    url = f"/api/cases/{case_id}"
+    on = {"X-Simulated-Today": "2025-02-20"}
+    assert client.post(f"{url}/drafts/insurer_complaint/approve").json()["drafts"]["insurer_complaint"]["status"] \
+        == "approved"
+    assert client.post(f"{url}/events", json={"kind": "complaint_sent", "on": "2025-01-22"}).json()["last_error"] == []
+    letter = ("Dated 05/02/2025. We regret we are unable to reconsider your claim, as the treatment could be "
+              "done as OPD. You may approach the Insurance Ombudsman, whose address is enclosed.")
+    reading = client.post(f"{url}/reply", json={"text": letter}, headers=on).json()
+    life = client.post(f"{url}/events", json=reading["proposed_event"], headers=on).json()
+    assert life["stage"] == "insurer_replied" and life["last_error"] == []
+    assert life["drafts"]["ombudsman_complaint"]["status"] == "draft"
+    assert any(a["action"] == "approve_draft" and a["draft"] == "ombudsman_complaint" for a in life["actions"])
+    client.post(f"{url}/drafts/ombudsman_complaint/approve", headers=on)
+    for event in ({"kind": "ombudsman_filed", "on": "2025-02-10"},
+                  {"kind": "award_received", "on": "2025-02-15", "outcome": "allowed"},
+                  {"kind": "award_complied", "on": "2025-02-18"}):
+        life = client.post(f"{url}/events", json=event, headers=on).json()
+        assert life["last_error"] == [], life["last_error"]
+    assert life["stage"] == "closed_paid" and not life["waiting"] and life["actions"] == []
+    assert client.post(f"{url}/check").status_code == 409
+    assert client.get("/api/cases").json()[0]["stage"] == "closed_paid"

@@ -19,7 +19,7 @@ export function Layout() {
         <aside className="hidden w-60 shrink-0 border-r border-line bg-white md:block">
           <SideNav />
         </aside>
-        <main className="min-w-0 flex-1 overflow-y-auto">
+        <main className="relative min-w-0 flex-1 overflow-y-auto">
           <div className="mx-auto max-w-6xl p-4 md:p-8">
             <Outlet />
           </div>

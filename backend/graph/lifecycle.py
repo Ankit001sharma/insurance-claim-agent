@@ -145,7 +145,7 @@ def _draft_node(draft_fn):
                 continue
             version = old["version"] + 1 if old else 1
             drafts[kind] = {**new, "status": "draft", "version": version, "approved_on": None,
-                            "drafted_after": sorted(kinds)}
+                            "drafted_after": sorted(kinds), "drafted_on": today().isoformat()}
             log += entry("draft", f"drafted {kind} v{version}", removed=len(new.get("removed", [])),
                          problems=new.get("problems", []), cost_usd=new.get("cost_usd"))
 

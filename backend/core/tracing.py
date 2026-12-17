@@ -66,6 +66,17 @@ def span(name: str, as_type: str = "span", **kwargs):
     cm.__exit__(None, None, None)
 
 
+def current_trace_url() -> str | None:
+    """Link to the current trace in the Langfuse UI (None when tracing is off or it cannot be built)."""
+    lf = _langfuse()
+    if lf is None:
+        return None
+    try:
+        return lf.get_trace_url()
+    except Exception:
+        return None
+
+
 @contextmanager
 def case_trace(case_id: str, system: str, tags: list[str] | None = None):
     """Root of one case's trace. Groups everything under the case id (session) in Langfuse."""

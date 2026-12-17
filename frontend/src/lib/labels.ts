@@ -54,3 +54,78 @@ export function showRupees(amount: number | null | undefined): string {
   if (amount === null || amount === undefined) return '—'
   return `Rs ${amount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
 }
+
+/** Next actions (ids from backend/rules/deadlines.py): what the button says. */
+export const ACTIONS: Record<string, string> = {
+  approve_draft: 'Review draft',
+  send_complaint_to_insurer: 'Send complaint to insurer',
+  wait_for_insurer: "Record insurer's reply",
+  file_with_ombudsman: 'File with Ombudsman',
+  escalate_on_bima_bharosa: 'Escalate on Bima Bharosa',
+  accept_offer: 'Accept offer',
+  review_assessment: 'Review assessment',
+}
+
+export function actionLabel(action: string): string {
+  return ACTIONS[action] ?? action.replaceAll('_', ' ')
+}
+
+export const FACT_LABELS: Record<string, string> = {
+  admission: 'Admission',
+  discharge: 'Discharge',
+  hours_in_hospital: 'Hours in hospital',
+  diagnosis: 'Diagnosis',
+  treatment_given: 'Treatment given',
+  doctor_advised_admission: 'Doctor advised admission',
+  amount_claimed_inr: 'Amount claimed',
+}
+
+/** "evaluation_only_no_active_treatment" -> "Evaluation only no active treatment" (when no description is known). */
+export function words(id: string): string {
+  const text = id.replaceAll('_', ' ')
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
+/** Events a user records (ids from backend/rules/deadlines.py EVENT_KINDS). */
+export const EVENT_LABELS: Record<string, string> = {
+  rejection_received: 'Rejection letter received',
+  complaint_sent: 'Complaint sent to the insurer',
+  complaint_received: 'Insurer acknowledged the complaint',
+  insurer_reply: 'Insurer replied to the complaint',
+  bima_bharosa_filed: 'Complaint raised on Bima Bharosa',
+  ombudsman_filed: 'Complaint filed with the Ombudsman',
+  ombudsman_requirements_complete: 'Ombudsman has everything it asked for',
+  award_received: "Ombudsman's award received",
+  award_complied: 'Insurer paid as the award says',
+  decided_to_contest: 'I decided to contest anyway',
+  closed_by_user: 'Close the case (I accept the outcome)',
+  draft_approved: 'Draft approved',
+  draft_revision_requested: 'Asked for changes to a draft',
+}
+
+export function eventLabel(kind: string): string {
+  return EVENT_LABELS[kind] ?? words(kind)
+}
+
+export function outcomeLabel(kind: string, outcome: string): string {
+  if (kind === 'award_received') {
+    return { allowed: 'Allowed (in my favour)', partly: 'Partly allowed', dismissed: 'Dismissed' }[outcome] ?? words(outcome)
+  }
+  return (
+    { resolved: 'Resolved: they will pay', partly: 'Partly: they offer part of the claim', rejected: 'Rejected again', unclear: 'Not clear' }[outcome] ??
+    words(outcome)
+  )
+}
+
+export const DRAFT_LABELS: Record<string, string> = {
+  insurer_complaint: 'Complaint to the insurer',
+  ombudsman_complaint: 'Complaint to the Ombudsman',
+}
+
+/** After approving: what the user does next, and the event that records it. */
+export const AFTER_APPROVAL: Record<string, { send: string; event: string }> = {
+  insurer_complaint: { send: "Send it to the insurer's grievance officer yourself", event: 'complaint_sent' },
+  ombudsman_complaint: { send: 'File it with the Insurance Ombudsman yourself (online or by post)', event: 'ombudsman_filed' },
+}
+
+export const WHO: Record<string, string> = { insurer: 'Insurer', policyholder: 'You', ombudsman: 'Ombudsman' }

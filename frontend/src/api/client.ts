@@ -27,6 +27,20 @@ function readDetail(body: unknown): string[] {
   return []
 }
 
+/** Words for errors the API gives no message for. */
+function plainMessage(status: number): string[] {
+  if (status >= 500) return ['Something went wrong on the server. Try again in a minute.']
+  if (status === 404) return ['That could not be found. It may have been removed.']
+  return []
+}
+
+/** The API answers 401 when a password is set and this browser is not signed in. */
+export function goToSignIn() {
+  if (window.location.pathname === '/login') return
+  const next = window.location.pathname + window.location.search + window.location.hash
+  window.location.assign(`/login?next=${encodeURIComponent(next)}`)
+}
+
 export async function api<T>(path: string, init?: RequestInit & { json?: unknown }): Promise<T> {
   const { json, ...rest } = init ?? {}
   const response = await fetch(path, {
@@ -35,6 +49,10 @@ export async function api<T>(path: string, init?: RequestInit & { json?: unknown
     body: json !== undefined ? JSON.stringify(json) : rest.body,
   })
   const body: unknown = await response.json().catch(() => null)
-  if (!response.ok) throw new ApiError(response.status, readDetail(body))
+  if (response.status === 401 && path !== '/api/login') goToSignIn()
+  if (!response.ok) {
+    const messages = readDetail(body)
+    throw new ApiError(response.status, messages.length ? messages : plainMessage(response.status))
+  }
   return body as T
 }
