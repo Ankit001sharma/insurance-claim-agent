@@ -6,6 +6,7 @@ APP_PASSWORD and SESSION_SECRET protect every /api route except health and login
 with no password the app refuses to start unless ALLOW_NO_PASSWORD=1 (local development only).
 AGENTS_FAKE=1 uses fake agents (no model calls). ALLOW_SIMULATED_TODAY=1 lets a request set the date
 with the X-Simulated-Today header (demos and tests); otherwise the header is ignored.
+POSTGRES_URL keeps cases in Postgres instead of SQLite files in data/app/ (backend/core/db.py).
 """
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -16,10 +17,13 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.requests import Request
 
+from backend import store
 from backend.api import auth
 from backend.api.routes import cases, overview, signin
+from backend.core import db
 from backend.core.clock import use_today
 from backend.core.config import flag
+from backend.graph import lifecycle
 
 FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 
@@ -27,7 +31,11 @@ FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     auth.check_settings()  # refuse to start unprotected
+    if db.postgres_url():
+        lifecycle.graph()  # refuse to start without the database; creates the lifecycle's tables
+    store.fail_unfinished("The app restarted before this assessment finished. Please retry.")
     yield
+    db.close()
 
 
 app = FastAPI(title="Insurance claim agent", version="0.25.0", lifespan=lifespan,

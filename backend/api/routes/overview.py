@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException, Request
 from backend.api import auth, views
 from backend.api.schemas import ApprovalRow, DeadlineRow, Health, Rules, Source
 from backend.agents.medical_evidence import POINTS as MEDICAL_POINTS
-from backend.core import vocab
+from backend.core import db, vocab
 from backend.core.citations import source
 from backend.core.clock import today
 from backend.core.config import flag, settings
@@ -22,8 +22,9 @@ def health(request: Request) -> dict:
             "simulated_today_allowed": flag("ALLOW_SIMULATED_TODAY"),
             "model_strong": settings.model_strong, "model_fast": settings.model_fast,
             "password_required": auth.required(), "signed_in": auth.signed_in(request.cookies),
+            "storage": "postgres" if db.postgres_url() else "sqlite",
             # Cloud Run sets K_SERVICE; its disk is wiped when the instance stops.
-            "storage_temporary": bool(os.getenv("K_SERVICE"))}
+            "storage_temporary": bool(os.getenv("K_SERVICE")) and not db.postgres_url()}
 
 
 @router.get("/sources/{chunk_id}", response_model=Source)

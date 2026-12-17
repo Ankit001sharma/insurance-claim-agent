@@ -579,8 +579,8 @@ on restart, so cases on the deployed demo are temporary until the Postgres step 
 ---
 
 ## After Day 25 (backlog, in priority order)
-1. Postgres for the store and LangGraph checkpoints (Cloud SQL; `langgraph-checkpoint-postgres`),
-   so deployed cases survive restarts.
+1. ~~Postgres for the store and LangGraph checkpoints (Cloud SQL; `langgraph-checkpoint-postgres`),
+   so deployed cases survive restarts.~~ Code done 17 Dec; creating the database is docs/DEPLOY.md step 7.
 2. Document upload + extraction agent (rejection letter, discharge summary, bills → case facts,
    each fact with a quote and page from the uploaded file; the user confirms every fact).
 3. Export drafts to .docx; email reminders before deadlines.

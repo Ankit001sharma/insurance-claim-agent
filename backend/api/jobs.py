@@ -32,14 +32,6 @@ def _fake_team(case_input: dict, on_step) -> dict:
     return answer
 
 
-def _opened(case_id: str) -> bool:
-    try:
-        lifecycle.status(case_id)
-        return True
-    except KeyError:
-        return False
-
-
 def run_assessment(case_id: str) -> None:
     case = store.get_case(case_id)
     if case is None:
@@ -59,11 +51,13 @@ def run_assessment(case_id: str) -> None:
             from backend.graph.team import run_streaming
             answer = run_streaming(case_input, on_step)
         store.save_assessment(case_id, answer)
-        if not _opened(case_id):
-            events = ([{"kind": "rejection_received", "on": case["rejection_date"]}]
-                      if case.get("rejection_date") else [])
-            lifecycle.open_case(case_id, case_input, (case_input.get("facts") or {}).get("amount_claimed_inr"),
-                                events=events, assessment=answer)
+        # A run that stopped while opening the case leaves it half open. Nobody can have recorded anything
+        # on it (the API refuses until the job is done), so start it again from this answer.
+        lifecycle.forget(case_id)
+        events = ([{"kind": "rejection_received", "on": case["rejection_date"]}]
+                  if case.get("rejection_date") else [])
+        lifecycle.open_case(case_id, case_input, (case_input.get("facts") or {}).get("amount_claimed_inr"),
+                            events=events, assessment=answer)
         store.add_progress(case_id, "case_manager", "assessment finished; deadlines and next steps worked out")
         store.set_job(case_id, "done")
     except Exception as e:  # noqa: BLE001 - any failure is shown to the user, who can retry

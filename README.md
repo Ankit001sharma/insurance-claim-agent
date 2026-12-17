@@ -81,7 +81,8 @@ serves the web app itself at http://localhost:8000.
 Open http://localhost:8000/docs, `POST /api/cases` with the example body, then watch
 `GET /api/cases/CF-0001/stream` (each agent step as it happens, then `done`) and `GET /api/cases`.
 Without `AGENTS_FAKE` the real team runs (13-17 model calls per case). Live cases are stored in
-`data/app/` (gitignored). `X-Simulated-Today: 2025-03-01` sets the date of one request when
+`data/app/` (gitignored), or in Postgres when `POSTGRES_URL` is set in `.env` (see `backend/core/db.py`).
+To run the storage tests on Postgres as well, see the top of `tests/test_storage.py`. `X-Simulated-Today: 2025-03-01` sets the date of one request when
 `ALLOW_SIMULATED_TODAY=1`.
 
 ## Run the web app
@@ -95,7 +96,7 @@ After changing the API, regenerate the frontend's types with `npm run api:types`
 
 ## Deploy
 One container (`Dockerfile`: builds the web app, then serves it from the API) on Google Cloud Run.
-Exact commands: [docs/DEPLOY.md](docs/DEPLOY.md). Cases on the deployed demo are temporary until Postgres.
+Exact commands: [docs/DEPLOY.md](docs/DEPLOY.md). Cases on the deployed demo are temporary unless you add Postgres (step 7 there).
 
 ## Run the evals
 ```

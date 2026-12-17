@@ -1,6 +1,7 @@
 """The app's own records: cases as the user entered them, the assessment job, and its live progress.
-All SQL lives in this file, so Postgres can replace SQLite later without touching anything else.
-(The case lifecycle keeps its state separately, in LangGraph's checkpointer: data/app/cases.sqlite.)
+All SQL lives in this file. SQLite (data/app/app.sqlite) by default; Postgres when POSTGRES_URL is set
+(backend/core/db.py). The statements are the same for both.
+(The case lifecycle keeps its state separately, in LangGraph's checkpointer.)
 
     cid = create_case(title, case_input, rejection_date="2025-01-10")   -> "CF-0001"
     set_job(cid, "running"); add_progress(cid, "judge", "decision: contest"); save_assessment(cid, answer)
@@ -9,12 +10,18 @@ data/app/ is gitignored: it holds real people's health data.
 """
 import json
 import sqlite3
+import threading
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
+from backend.core import db
+
 DB_PATH = Path(__file__).resolve().parents[1] / "data" / "app" / "app.sqlite"
 JOB_STATUSES = ("queued", "running", "done", "failed")
-_ready: set[str] = set()
+PG_LOCK = 4_250_001          # any fixed number: the advisory lock that makes writers take turns
+_ready: set[str] = set()     # databases whose tables exist
+_setup = threading.Lock()
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS cases (
@@ -30,17 +37,42 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def _connect() -> sqlite3.Connection:
-    """A new connection per call (safe across threads). WAL lets the API read while the job writes."""
+@contextmanager
+def _sqlite(one_writer: bool):
     path = Path(DB_PATH)
     path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(path), timeout=10)
-    conn.row_factory = sqlite3.Row
-    if str(path) not in _ready:
-        conn.execute("PRAGMA journal_mode=WAL")
-        conn.executescript(SCHEMA)
-        _ready.add(str(path))
-    return conn
+    try:
+        conn.row_factory = sqlite3.Row
+        with _setup:                                     # SQLite refuses two threads doing this at once
+            if str(path) not in _ready:
+                conn.execute("PRAGMA journal_mode=WAL")  # the API can read while the job writes
+                conn.executescript(SCHEMA)
+                _ready.add(str(path))
+        with conn:
+            if one_writer:
+                conn.execute("BEGIN IMMEDIATE")
+            yield conn.execute
+    finally:
+        conn.close()
+
+
+@contextmanager
+def _postgres(one_writer: bool):
+    url = db.postgres_url()
+    with db.pool().connection() as conn, conn.transaction():
+        if one_writer or url not in _ready:
+            conn.execute("SELECT pg_advisory_xact_lock(%s)", (PG_LOCK,))    # released at the end
+        if url not in _ready:
+            conn.execute(SCHEMA)
+        yield lambda sql, params=(): conn.execute(sql.replace("?", "%s"), params)
+    _ready.add(url)
+
+
+def _open(one_writer: bool = False):
+    """`with _open() as run: run(sql, params)`: one transaction on its own connection (safe across
+    threads). one_writer: nobody else can write until it ends, for "read the last number, use the next"."""
+    return _postgres(one_writer) if db.postgres_url() else _sqlite(one_writer)
 
 
 def _case(row) -> dict | None:
@@ -54,58 +86,64 @@ def _case(row) -> dict | None:
 
 def create_case(title: str, case_input: dict, rejection_date: str | None = None) -> str:
     """Store a new case (job queued) and return its id: CF-0001, CF-0002, ..."""
-    with _connect() as conn:
-        conn.execute("BEGIN IMMEDIATE")              # no two cases can get the same number
-        n = conn.execute("SELECT COALESCE(MAX(CAST(SUBSTR(id, 4) AS INTEGER)), 0) + 1 FROM cases").fetchone()[0]
+    with _open(one_writer=True) as run:              # no two cases can get the same number
+        n = run("SELECT COALESCE(MAX(CAST(SUBSTR(id, 4) AS INTEGER)), 0) + 1 AS n FROM cases").fetchone()["n"]
         case_id = f"CF-{n:04d}"
-        conn.execute("INSERT INTO cases (id, created_at, title, case_input, rejection_date, job_status) "
-                     "VALUES (?, ?, ?, ?, ?, 'queued')",
-                     (case_id, _now(), title, json.dumps({**case_input, "id": case_id}), rejection_date))
+        run("INSERT INTO cases (id, created_at, title, case_input, rejection_date, job_status) "
+            "VALUES (?, ?, ?, ?, ?, 'queued')",
+            (case_id, _now(), title, json.dumps({**case_input, "id": case_id}), rejection_date))
     return case_id
 
 
 def get_case(case_id: str) -> dict | None:
-    with _connect() as conn:
-        return _case(conn.execute("SELECT * FROM cases WHERE id = ?", (case_id,)).fetchone())
+    with _open() as run:
+        return _case(run("SELECT * FROM cases WHERE id = ?", (case_id,)).fetchone())
 
 
 def list_cases() -> list[dict]:
-    with _connect() as conn:
-        return [_case(r) for r in conn.execute("SELECT * FROM cases ORDER BY created_at DESC, id DESC")]
+    with _open() as run:
+        return [_case(r) for r in run("SELECT * FROM cases ORDER BY created_at DESC, id DESC")]
 
 
 def set_job(case_id: str, status: str, error: str | None = None) -> None:
     if status not in JOB_STATUSES:
         raise ValueError(f"job status must be one of {JOB_STATUSES}")
-    with _connect() as conn:
-        conn.execute("UPDATE cases SET job_status = ?, job_error = ? WHERE id = ?", (status, error, case_id))
+    with _open() as run:
+        run("UPDATE cases SET job_status = ?, job_error = ? WHERE id = ?", (status, error, case_id))
+
+
+def fail_unfinished(error: str) -> int:
+    """At start-up: an assessment the last process never finished will not resume by itself. Marking it
+    failed lets the user retry it. Returns how many there were."""
+    with _open() as run:
+        return run("UPDATE cases SET job_status = 'failed', job_error = ? "
+                   "WHERE job_status IN ('queued', 'running')", (error,)).rowcount
 
 
 def save_assessment(case_id: str, answer: dict) -> None:
-    with _connect() as conn:
-        conn.execute("UPDATE cases SET full_assessment = ? WHERE id = ?",
-                     (json.dumps({k: v for k, v in answer.items() if k != "trace"}, default=str), case_id))
+    with _open() as run:
+        run("UPDATE cases SET full_assessment = ? WHERE id = ?",
+            (json.dumps({k: v for k, v in answer.items() if k != "trace"}, default=str), case_id))
 
 
 def add_progress(case_id: str, agent: str, did: str, details: dict | None = None) -> int:
     """Append one step of the assessment; returns its sequence number (1, 2, ...)."""
-    with _connect() as conn:
-        conn.execute("BEGIN IMMEDIATE")
-        seq = conn.execute("SELECT COALESCE(MAX(seq), 0) + 1 FROM progress WHERE case_id = ?",
-                           (case_id,)).fetchone()[0]
-        conn.execute("INSERT INTO progress VALUES (?, ?, ?, ?, ?, ?)",
-                     (case_id, seq, _now(), agent, did, json.dumps(details or {}, default=str)))
+    with _open(one_writer=True) as run:
+        seq = run("SELECT COALESCE(MAX(seq), 0) + 1 AS n FROM progress WHERE case_id = ?",
+                  (case_id,)).fetchone()["n"]
+        run("INSERT INTO progress VALUES (?, ?, ?, ?, ?, ?)",
+            (case_id, seq, _now(), agent, did, json.dumps(details or {}, default=str)))
     return seq
 
 
 def get_progress(case_id: str, after_seq: int = 0) -> list[dict]:
-    with _connect() as conn:
-        rows = conn.execute("SELECT * FROM progress WHERE case_id = ? AND seq > ? ORDER BY seq",
-                            (case_id, after_seq)).fetchall()
+    with _open() as run:
+        rows = run("SELECT * FROM progress WHERE case_id = ? AND seq > ? ORDER BY seq",
+                   (case_id, after_seq)).fetchall()
     return [{**dict(r), "details": json.loads(r["details"] or "{}")} for r in rows]
 
 
 def clear_progress(case_id: str) -> None:
     """Before a retry: the old steps belong to the failed run."""
-    with _connect() as conn:
-        conn.execute("DELETE FROM progress WHERE case_id = ?", (case_id,))
+    with _open() as run:
+        run("DELETE FROM progress WHERE case_id = ?", (case_id,))

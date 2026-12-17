@@ -442,7 +442,9 @@ class Health(BaseModel):
     model_fast: str = ""
     password_required: bool = False
     signed_in: bool = True
-    storage_temporary: bool = Field(False, description="True on Cloud Run: cases are lost when it restarts.")
+    storage: Literal["sqlite", "postgres"] = "sqlite"
+    storage_temporary: bool = Field(False, description="True on Cloud Run without Postgres: cases are lost "
+                                                       "when it restarts.")
 
 
 class LoginIn(BaseModel):

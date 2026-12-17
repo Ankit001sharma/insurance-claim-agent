@@ -440,6 +440,28 @@ and one real case. 173 Python tests pass; build and lint clean.
 - Quality: team 79.2% on dev vs single agent 83.3% (old baseline) — not better yet; re-run the baseline,
   finish the held-out team run, then compare a stronger judge (backlog 4).
 
+## 17 Dec - Backlog 1: Postgres storage
+Done when: code met; **the owner still has to** deploy (docs/DEPLOY.md 1-6) and decide on Cloud SQL (step 7,
+billed every month even when idle).
+- POSTGRES_URL set -> the app's records (backend/store.py) and the lifecycle's checkpoints live in Postgres,
+  through one small pool (backend/core/db.py); empty -> SQLite in data/app/ as before. Not named DATABASE_URL
+  because the local .env has an old, unused DATABASE_URL that would have broken the local app.
+- The app creates its tables at start and refuses to start if the database is unreachable (the message never
+  shows the password). Settings and /api/health say which storage is used.
+- Restarts: an assessment cut off by a restart used to stay "running" for ever; it is now marked failed at
+  start and can be retried. Fixed: if the cut came while the case was being opened (first draft), the retry
+  left it half open and the app called it closed; the retry now starts that case again.
+- Fixed: several first connections to a new SQLite file at once could fail with "database is locked".
+- tests/test_storage.py runs the same tests on SQLite and Postgres (Postgres half skipped unless
+  TEST_POSTGRES_URL is set); tests/conftest.py keeps every test away from a POSTGRES_URL in .env.
+  187 tests pass with Postgres on; frontend build and lint clean; scenario replay clean.
+- Checked in the real container, connected to Postgres through a /cloudsql/... socket as on Cloud Run: a case
+  survived the app container being destroyed and carried on. Not tried on Cloud SQL itself.
+- New packages: langgraph-checkpoint-postgres 3.3.0, psycopg-pool 3.3.4, and meteorjson (Trail of Bits' fork of
+  orjson, which LangGraph's Postgres saver now uses because orjson has unfixed security holes).
+  TODO: orjson 3.13.0 is still installed through langgraph-sdk and langsmith; upgrade LangGraph deliberately.
+- Next: backlog 2 (document upload + extraction), or the pending evals (owner).
+
 ## Log
 - 14 Dec: first full run 79.2%. Fixes: required document citations, self-correction loop, stay hours by code.
 - 11 Dec: repo created (github.com/Ankit001sharma/insurance-claim-agent). Source files renamed. Day 6 done.

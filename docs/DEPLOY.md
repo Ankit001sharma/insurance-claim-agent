@@ -6,8 +6,9 @@ Every command below is for **PowerShell**, run from the repository root.
 
 > **Storage warning.** Cloud Run's disk is wiped whenever the app stops or restarts. With
 > `--min-instances 0` it stops after a while without visitors, so **cases on the deployed demo
-> are temporary** until cases move to Postgres (backlog item 1). The Settings page says so too.
-> Use only synthetic test data there, and download any approved letter you want to keep.
+> are temporary** unless you add a Postgres database (step 7, optional, costs money every month).
+> The Settings page says which one is in use. Use only synthetic test data there, and without
+> Postgres download any approved letter you want to keep.
 
 What you need: the Google Cloud CLI (`gcloud`, already installed), a billing account, and the
 search index on disk (`data/processed/`, built by `python scripts/build_index.py`). The index is
@@ -113,8 +114,9 @@ gcloud run deploy claim-fighter --image "${IMAGE}:v1" --region $REGION `
 Why these flags:
 - `--allow-unauthenticated`: browsers can reach the page; the app's own password protects every
   `/api` route (only `/api/health` and the sign-in are open).
-- `--max-instances 1`: one copy of the app. SQLite has a single writer, assessments run one at a
-  time, and the free-tier model rate limits are per key.
+- `--max-instances 1`: one copy of the app. Assessments run one at a time, the free-tier model rate
+  limits are per key, and SQLite has a single writer. Keep it at 1 with Postgres too: a copy that
+  starts marks every unfinished assessment as failed.
 - `--min-instances 0`: nothing runs (or costs) while nobody uses it; the first visit after a pause
   takes a few seconds to start, and starts with no cases (see the storage warning).
 - `--no-cpu-throttling`: an assessment keeps running after the "create case" request has
@@ -152,7 +154,56 @@ gcloud run services update claim-fighter --region $REGION `
   --update-secrets "LANGFUSE_PUBLIC_KEY=langfuse-public-key:latest,LANGFUSE_SECRET_KEY=langfuse-secret-key:latest"
 ```
 
-## 7. Later
+## 7. Keep cases: a Postgres database (optional, costs money)
+
+With `POSTGRES_URL` set, cases, events and drafts live in Postgres and survive restarts and new
+versions. **A Cloud SQL database is billed all the time, also while nobody uses the app** (Cloud Run
+stops, the database does not). Check the price of `db-f1-micro` in `asia-south1` first:
+https://cloud.google.com/sql/pricing. Any other Postgres works too: put its address in the secret and
+leave out the `--add-cloudsql-instances` parts.
+
+Create the database (about 10 minutes). Needs the names from step 1:
+
+```powershell
+$DB = "${PROJECT}:${REGION}:claims"          # the "connection name" Cloud Run uses
+gcloud services enable sqladmin.googleapis.com
+gcloud sql instances create claims --database-version POSTGRES_17 --edition enterprise `
+  --tier db-f1-micro --region $REGION --storage-size 10 --no-storage-auto-increase `
+  --backup-start-time 20:30 --deletion-protection
+gcloud sql databases create claims --instance claims
+```
+
+(20:30 UTC is 2 am in India.) Create its user with a random password, and store the whole address as
+a secret. `New-AppSecret` is the helper from step 3; paste it again in a new window:
+
+```powershell
+$DB_PASSWORD = python -c "import secrets; print(secrets.token_hex(24))"
+gcloud sql users create app --instance claims --password $DB_PASSWORD
+New-AppSecret postgres-url "postgresql://app:$DB_PASSWORD@/claims?host=/cloudsql/$DB"
+Remove-Variable DB_PASSWORD
+gcloud secrets add-iam-policy-binding postgres-url --member "serviceAccount:$RUN_SA" --role roles/secretmanager.secretAccessor
+gcloud projects add-iam-policy-binding $PROJECT --member "serviceAccount:$RUN_SA" --role roles/cloudsql.client --condition None
+```
+
+Connect the app:
+
+```powershell
+gcloud run services update claim-fighter --region $REGION `
+  --add-cloudsql-instances $DB --update-secrets "POSTGRES_URL=postgres-url:latest"
+```
+
+The app creates its own tables when it starts, and refuses to start if it cannot reach the database
+(see Logs below). **Check:** Settings says "Saved in a Postgres database". Create a case, then restart
+the app (`gcloud run services update claim-fighter --region $REGION --update-env-vars RESTARTED=1`):
+the case is still there. Cases made before this step are not copied over.
+
+Back to temporary storage: `gcloud run services update claim-fighter --region $REGION --remove-secrets POSTGRES_URL`. The database is still billed until you delete it, **with every case
+in it**: `gcloud sql instances patch claims --no-deletion-protection`, then
+`gcloud sql instances delete claims`.
+
+## 8. Later
+
+A new version or a restart marks an assessment that is still running as failed; press Retry on it.
 
 New version of the code:
 

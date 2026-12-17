@@ -8,7 +8,8 @@ Ombudsman) once, and again only when the user asks for changes. A human approves
 system never sends anything. `advise` explains the open options when they (or the stage) change.
 propose_reply() reads a pasted insurer reply and proposes the event; the user confirms it.
 
-`wait` pauses the graph (LangGraph interrupt) and saves its state to SQLite, keyed by case id. The
+`wait` pauses the graph (LangGraph interrupt) and saves its state (SQLite, or Postgres when
+POSTGRES_URL is set: backend/core/db.py), keyed by case id. The
 case can be resumed days later, by another process, when something happens (the insurer replies,
 the Ombudsman passes an award), or just re-checked as the calendar moves on.
 
@@ -25,6 +26,7 @@ from typing import Annotated, TypedDict
 from langgraph.graph import END, StateGraph
 from langgraph.types import Command, interrupt
 
+from backend.core import db
 from backend.core.clock import today
 from backend.core.config import flag
 from backend.core.tracing import span
@@ -252,7 +254,7 @@ def build(assess_fn=None, checkpointer=None, draft_fn=None, advise_fn=None):
     g.add_edge("draft", "advise")
     g.add_edge("advise", "wait")
     g.add_edge("wait", "plan")
-    return g.compile(checkpointer=checkpointer or sqlite_saver())
+    return g.compile(checkpointer=checkpointer or default_saver())
 
 
 def sqlite_saver(path: Path | None = None):
@@ -260,6 +262,16 @@ def sqlite_saver(path: Path | None = None):
     path = Path(path or DB_PATH)
     path.parent.mkdir(parents=True, exist_ok=True)
     return SqliteSaver(sqlite3.connect(str(path), check_same_thread=False))
+
+
+def default_saver():
+    """Postgres when POSTGRES_URL is set, otherwise the SQLite file."""
+    if not db.postgres_url():
+        return sqlite_saver()
+    from langgraph.checkpoint.postgres import PostgresSaver
+    saver = PostgresSaver(db.pool())
+    saver.setup()                                       # creates or upgrades its tables; safe to repeat
+    return saver
 
 
 # ---------- the API the rest of the app (and scripts/case.py) uses ----------
@@ -317,6 +329,11 @@ def open_case(case_id: str, case_input: dict, claim_amount_inr: float | None = N
     for e in events or []:
         record_event(case_id, e)
     return status(case_id)
+
+
+def forget(case_id: str) -> None:
+    """Delete everything saved about a case. Only for one that was never fully opened (backend/api/jobs.py)."""
+    graph().checkpointer.delete_thread(case_id)
 
 
 def record_event(case_id: str, event: dict) -> dict:

@@ -37,7 +37,7 @@ Python 3.14 locally (container: 3.12/3.13), LiteLLM (model switching), Gemini Fl
 tier (Mistral's free API needs a subscription on this account; Claude to be compared in week 6), pypdf,
 plain-Python search (BM25 + embeddings), LangGraph (agent team and case lifecycle), Langfuse tracing.
 Days 21-25: FastAPI backend, React + Vite + TypeScript frontend. Storage: SQLite locally (data/app/),
-Postgres later.
+Postgres when POSTGRES_URL is set (backend/core/db.py).
 Current plan: docs/BUILD_PLAN.md.
 Vocabulary of grounds and rules: backend/core/vocab.py (agents and evals both use it).
 Test sets: data/cases (dev, used while building), data/heldout_cases (held-out, never tune on it).

@@ -60,7 +60,11 @@ export function SettingsPage() {
                 : 'Off: the app uses the real date.'}
             </Row>
             <Row term="Storage">
-              {h.storage_temporary ? 'Temporary (lost when the server restarts)' : 'Saved on this computer, in data/app/'}
+              {h.storage_temporary
+                ? 'Temporary (lost when the server restarts)'
+                : h.storage === 'postgres'
+                  ? 'Saved in a Postgres database (kept when the server restarts)'
+                  : 'Saved on this computer, in data/app/'}
             </Row>
             <Row term="Sign-in">
               {h.password_required ? 'Password protected' : 'No password (local development only)'}

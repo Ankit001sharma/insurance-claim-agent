@@ -894,8 +894,14 @@ export interface components {
              */
             signed_in: boolean;
             /**
+             * Storage
+             * @default sqlite
+             * @enum {string}
+             */
+            storage: "sqlite" | "postgres";
+            /**
              * Storage Temporary
-             * @description True on Cloud Run: cases are lost when it restarts.
+             * @description True on Cloud Run without Postgres: cases are lost when it restarts.
              * @default false
              */
             storage_temporary: boolean;
