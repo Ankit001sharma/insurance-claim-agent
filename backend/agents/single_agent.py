@@ -159,15 +159,24 @@ def _tool_call_dict(tc) -> dict:
             "function": {"name": tc.function.name, "arguments": tc.function.arguments}}
 
 
-def run(case_input: dict, chat_fn=chat, search_fn=search, tier: str = "fast") -> dict:
-    """Assess one case. Returns {decision, grounds, rules, summary, trace}."""
+def run(case_input: dict, chat_fn=chat, search_fn=search, tier: str = "fast",
+        briefing: str = "", known_chunks: dict | None = None) -> dict:
+    """Assess one case. Returns {decision, grounds, rules, summary, trace}.
+
+    briefing / known_chunks: used when the agent is the team's decider. The briefing (research team's
+    findings) is added to the case, and the passages already found can be cited without searching again.
+    """
     from backend.ingest.pdf_reader import DOCS_FILE
     paths = {d["id"]: d["path"] for d in json.loads(DOCS_FILE.read_text(encoding="utf-8"))["documents"]}
 
     case_text = render_case(case_input)
-    messages = [{"role": "system", "content": _system_prompt()},
-                {"role": "user", "content": "Case:\n" + case_text}]
-    tracker, seen, trace, resubmits = CostTracker(), {}, [], 0
+    user = "Case:\n" + case_text
+    if briefing:
+        user += ("\n\n" + briefing + "\n\nThe chunk_ids in the briefing can be cited directly; search "
+                 "only if something you need is missing. Case quotes must still come from the case text above.")
+    messages = [{"role": "system", "content": _system_prompt()}, {"role": "user", "content": user}]
+    tracker, trace, resubmits = CostTracker(), [], 0
+    seen = {cid: {**h, "path": paths.get(h["doc_id"])} for cid, h in (known_chunks or {}).items()}
 
     for step in range(MAX_STEPS):
         last = step == MAX_STEPS - 1

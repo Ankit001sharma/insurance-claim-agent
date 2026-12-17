@@ -13,4 +13,5 @@ _to_delete/
 *.msix
 *.exe
 data/processed/
+data/app/
 .vscode/

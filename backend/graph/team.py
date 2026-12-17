@@ -1,25 +1,27 @@
 """The agent team as a LangGraph graph.
 
-    intake -> case_manager -> (research | debate | decide | verify) -> case_manager -> ... -> END
+    intake -> case_manager -> (policy_research | medical_evidence | patient_advocate | insurer_counsel
+                               | rebuttal | judge | verify) -> case_manager -> ... -> END
 
 The case manager is the only node that chooses where to go next; every specialist returns to it.
-Built so far (Day 11): intake, case manager, decide (the single agent as a stand-in) and verify (code
-checks). research and debate are placeholders that pass the case through; Days 12-13 fill them in.
+Agents: policy researcher and medical evidence agent (Day 12); policyholder's advocate, insurer's
+counsel and a rebuttal round (Day 13); the judge (the single agent's loop, reading the briefing and
+the debate); verify (code checks, Day 14 extends it).
 
     from backend.graph.team import run
     result = run({"id": "HNR-001", ...})   # same input and output shape as single_agent.run
 """
 from langgraph.graph import END, StateGraph
 
-from backend.agents import single_agent
+from backend.agents import debate, medical_evidence, policy_researcher, single_agent, verifier
+from backend.graph.briefing import render as render_briefing, render_debate
 from backend.core.tracing import case_trace, flush, span
 from backend.graph.state import CaseFile, entry, new_case_file
 from backend.rules.stay import stay_facts
 
-# How many times a decision may be made. 1 for now: the stand-in decider (the single agent) already
-# fixes its own validation problems, and re-running it without the verifier's notes would just repeat
-# the same answer at double the cost. Day 14 raises this once the decider is given the verifier's notes.
-MAX_DECIDE_ROUNDS = 1
+# How many times the judge may decide: the verifier can send the decision back once, with its notes.
+MAX_DECIDE_ROUNDS = 2
+REBUTTAL_ROUND = True   # False saves 2 model calls per case
 
 
 # ---------- nodes: each reads the case file and returns only the fields it changes ----------
@@ -33,50 +35,115 @@ def intake(cf: CaseFile) -> dict:
 
 def case_manager(cf: CaseFile) -> dict:
     """Decides who works next, from what is (and is not yet) in the case file."""
-    if "evidence" not in cf:
-        step, why = "research", "no evidence gathered yet"
-    elif "arguments" not in cf:
-        step, why = "debate", "evidence ready, both sides not argued yet"
+    if "policy_findings" not in cf:
+        step, why = "policy_research", "no policy clauses gathered yet"
+    elif "medical_findings" not in cf:
+        step, why = "medical_evidence", "medical records not reviewed yet"
+    elif "patient_case" not in cf:
+        step, why = "patient_advocate", "evidence ready, policyholder's case not argued yet"
+    elif "insurer_case" not in cf:
+        step, why = "insurer_counsel", "insurer's case not argued yet"
+    elif "rebuttals" not in cf and REBUTTAL_ROUND:
+        step, why = "rebuttal", "both sides argued, not yet answered each other"
     elif "assessment" not in cf:
-        step, why = "decide", "arguments ready, no decision yet"
+        step, why = "judge", "debate finished, no decision yet"
     elif cf.get("problems") is None:
         step, why = "verify", "decision made, not checked yet"
     elif cf["problems"] and cf.get("decide_rounds", 0) < MAX_DECIDE_ROUNDS:
-        step, why = "decide", f"verifier found {len(cf['problems'])} problem(s); sending back"
+        step, why = "judge", f"verifier found {len(cf['problems'])} problem(s); sending back"
     else:
         step, why = "done", "verified" if not cf["problems"] else "problems remain, no rounds left"
     return {"next_step": step, "log": entry("case_manager", f"-> {step}", why=why)}
 
 
-def research(cf: CaseFile) -> dict:
-    """Day 12: policy researcher + medical evidence agent. Placeholder for now."""
-    return {"evidence": {"status": "not built yet"}, "log": entry("research", "skipped (Day 12)")}
+def policy_research(cf: CaseFile, chat_fn=None, search_fn=None) -> dict:
+    """Finds the clauses and regulations for both sides; keeps only quotes found in its search results."""
+    kw = {k: v for k, v in (("chat_fn", chat_fn), ("search_fn", search_fn)) if v}
+    out = policy_researcher.run(cf["case_text"], **kw)
+    return {"policy_findings": out, "cost_usd": cf.get("cost_usd", 0.0) + out["cost_usd"],
+            "log": entry("policy_research", f"{len(out['passages'])} passage(s)", searches=out["searches"],
+                         rules=[p["rule"] for p in out["passages"]], dropped=out["dropped"])}
 
 
-def debate(cf: CaseFile) -> dict:
-    """Day 13: patient's advocate vs insurer's side. Placeholder for now."""
-    return {"arguments": {"status": "not built yet"}, "log": entry("debate", "skipped (Day 13)")}
+def medical_review(cf: CaseFile, chat_fn=None) -> dict:
+    """Lists what the case says on each medical point; code marks each as record or claim."""
+    out = medical_evidence.run(cf["case_input"], cf["case_text"], cf["stay"], **({"chat_fn": chat_fn} if chat_fn else {}))
+    count = {s: sum(f["source"] == s for f in out["findings"]) for s in medical_evidence.SOURCES}
+    return {"medical_findings": out, "cost_usd": cf.get("cost_usd", 0.0) + out["cost_usd"],
+            "log": entry("medical_evidence", f"{count['record']} proven, "
+                         f"{count['insurer_claim'] + count['patient_claim']} only claimed",
+                         missing=out["missing"], dropped=out["dropped"])}
+
+
+def _briefing(cf: CaseFile) -> str:
+    return render_briefing(cf.get("medical_findings"), cf.get("policy_findings"))
+
+
+def _known(cf: CaseFile) -> dict:
+    return (cf.get("policy_findings") or {}).get("seen") or {}
+
+
+def advocate(side: str, chat_fn=None):
+    """Node factory: one side's opening argument."""
+    key, name = ("patient_case", "patient_advocate") if side == "patient" else ("insurer_case", "insurer_counsel")
+
+    def node(cf: CaseFile) -> dict:
+        out = debate.argue(side, cf["case_text"], _briefing(cf), _known(cf), **({"chat_fn": chat_fn} if chat_fn else {}))
+        return {key: out, "cost_usd": cf.get("cost_usd", 0.0) + out["cost_usd"],
+                "log": entry(name, f"{len(out['points'])} point(s)", dropped=out["dropped"],
+                             grounds=[p["ground"] for p in out["points"]])}
+    return node
+
+
+def rebuttal(cf: CaseFile, chat_fn=None) -> dict:
+    """Each side answers the other's opening points (or concedes them)."""
+    kw = {"chat_fn": chat_fn} if chat_fn else {}
+    patient_reply = debate.rebut("patient", cf["case_text"], cf["insurer_case"]["points"], _known(cf), **kw)
+    insurer_reply = debate.rebut("insurer", cf["case_text"], cf["patient_case"]["points"], _known(cf), **kw)
+    return {"rebuttals": {"patient": patient_reply, "insurer": insurer_reply},
+            "cost_usd": cf.get("cost_usd", 0.0) + patient_reply["cost_usd"] + insurer_reply["cost_usd"],
+            "log": entry("rebuttal", f"policyholder concedes {patient_reply['concedes']}, "
+                                     f"insurer concedes {insurer_reply['concedes']}")}
 
 
 def decide(cf: CaseFile, decide_fn=None) -> dict:
-    """Makes the decision. For now the single agent does it; later it will judge the debate."""
-    decide_fn = decide_fn or single_agent.run
-    answer = decide_fn(cf["case_input"])
+    """The judge: the single agent's loop, given the research briefing and the debate."""
+    rebuttals = cf.get("rebuttals") or {}
+    notes = ""
+    if cf.get("problems"):   # sent back by the verifier
+        prev = cf.get("assessment") or {}
+        notes = (f"VERIFIER'S NOTES on your previous answer (decision: {prev.get('decision')}; grounds: "
+                 + ", ".join(str(g.get("ground")) for g in prev.get("grounds", [])) + "):\n"
+                 + "\n".join(f"- {p}" for p in cf["problems"])
+                 + "\nFix these. Keep your decision if it still follows from the evidence; change it if not.")
+    briefing = "\n\n".join(t for t in (
+        _briefing(cf),
+        render_debate(cf.get("patient_case"), cf.get("insurer_case"),
+                      rebuttals.get("patient"), rebuttals.get("insurer")), notes) if t)
+    if decide_fn:
+        answer = decide_fn(cf["case_input"])
+    else:
+        answer = single_agent.run(cf["case_input"], briefing=briefing, known_chunks=_known(cf))
     rounds = cf.get("decide_rounds", 0) + 1
     return {"assessment": answer, "decide_rounds": rounds,
             "cost_usd": cf.get("cost_usd", 0.0) + (answer.get("cost_usd") or 0.0),
             "problems": None,   # cleared: a new decision has to be verified again
-            "log": entry("decide", f"decision: {answer.get('decision')}", round=rounds,
+            "log": entry("judge", f"decision: {answer.get('decision')}", round=rounds,
                          grounds=[g.get("ground") for g in answer.get("grounds", [])])}
 
 
-def verify(cf: CaseFile) -> dict:
-    """Code checks for now (vocabulary, citations found word for word, decision matches grounds).
-    Day 14 adds a model check that each quote actually supports its claim."""
-    problems = single_agent.validate(cf["assessment"], cf["case_input"])
-    return {"problems": problems,
+def verify(cf: CaseFile, chat_fn=None) -> dict:
+    """Code checks (vocabulary, quotes found word for word, decision matches grounds), then the
+    verifier agent: does each quote prove its point, and does the decision ignore a record?"""
+    code_problems = single_agent.validate(cf["assessment"], cf["case_input"])
+    out = verifier.run(cf["assessment"], cf["case_text"], _known(cf), **({"chat_fn": chat_fn} if chat_fn else {}))
+    problems = code_problems + out["problems"]
+    weak = [f"{c['item']} {c['name']}: {c['verdict']}" for c in out["checks"] if c["verdict"] != "supports"]
+    return {"problems": problems, "verification": out,
+            "cost_usd": cf.get("cost_usd", 0.0) + out["cost_usd"],
             "log": entry("verify", "passed" if not problems else f"{len(problems)} problem(s)",
-                         problems=problems)}
+                         round=cf.get("decide_rounds"), code_problems=code_problems,
+                         not_fully_supported=weak, ignored_records=out["ignored_records"])}
 
 
 # ---------- graph ----------
@@ -85,25 +152,35 @@ def _traced(name: str, fn, as_type: str = "agent"):
     def node(cf: CaseFile) -> dict:
         with span(name, as_type=as_type, input={"next_step": cf.get("next_step")}) as s:
             out = fn(cf)
-            s.update(output={k: v for k, v in out.items() if k not in ("case_text",)})
+            shown = {k: v for k, v in out.items() if k != "case_text"}
+            if "policy_findings" in shown:   # leave the raw search results out of the trace
+                shown["policy_findings"] = {k: v for k, v in shown["policy_findings"].items() if k != "seen"}
+            s.update(output=shown)
             return out
     return node
 
 
-def build(decide_fn=None):
+def build(decide_fn=None, chat_fn=None, search_fn=None):
+    """chat_fn / search_fn / decide_fn replace the real model and search (used by tests)."""
     g = StateGraph(CaseFile)
     g.add_node("intake", _traced("intake", intake, "tool"))
     g.add_node("case_manager", _traced("case_manager", case_manager, "chain"))
-    g.add_node("research", _traced("research", research))
-    g.add_node("debate", _traced("debate", debate))
-    g.add_node("decide", _traced("decide", lambda cf: decide(cf, decide_fn)))
-    g.add_node("verify", _traced("verify", verify, "evaluator"))
+    g.add_node("policy_research", _traced("policy_research", lambda cf: policy_research(cf, chat_fn, search_fn)))
+    g.add_node("medical_evidence", _traced("medical_evidence", lambda cf: medical_review(cf, chat_fn)))
+    g.add_node("patient_advocate", _traced("patient_advocate", advocate("patient", chat_fn)))
+    g.add_node("insurer_counsel", _traced("insurer_counsel", advocate("insurer", chat_fn)))
+    g.add_node("rebuttal", _traced("rebuttal", lambda cf: rebuttal(cf, chat_fn)))
+    g.add_node("judge", _traced("judge", lambda cf: decide(cf, decide_fn)))
+    g.add_node("verify", _traced("verify", lambda cf: verify(cf, chat_fn), "evaluator"))
     g.set_entry_point("intake")
     g.add_edge("intake", "case_manager")
     g.add_conditional_edges("case_manager", lambda cf: cf["next_step"],
-                            {"research": "research", "debate": "debate", "decide": "decide",
+                            {"policy_research": "policy_research", "medical_evidence": "medical_evidence",
+                             "patient_advocate": "patient_advocate", "insurer_counsel": "insurer_counsel",
+                             "rebuttal": "rebuttal", "judge": "judge",
                              "verify": "verify", "done": END})
-    for n in ("research", "debate", "decide", "verify"):
+    for n in ("policy_research", "medical_evidence", "patient_advocate", "insurer_counsel", "rebuttal",
+              "judge", "verify"):
         g.add_edge(n, "case_manager")
     return g.compile()
 
@@ -111,15 +188,22 @@ def build(decide_fn=None):
 _GRAPH = None
 
 
-def run(case_input: dict, decide_fn=None) -> dict:
+def run(case_input: dict, decide_fn=None, chat_fn=None, search_fn=None) -> dict:
     """Run the team on one case. Returns the single agent's answer shape plus the team's log."""
     global _GRAPH
-    graph = build(decide_fn) if decide_fn else (_GRAPH := _GRAPH or build())
+    test_doubles = decide_fn or chat_fn or search_fn
+    graph = build(decide_fn, chat_fn, search_fn) if test_doubles else (_GRAPH := _GRAPH or build())
     case_id = case_input.get("id", "case")
     with case_trace(case_id, system="team") as root:
         cf = graph.invoke(new_case_file(case_id, case_input), {"recursion_limit": 30})
         answer = dict(cf.get("assessment") or {"decision": None, "grounds": [], "rules": []})
+        medical = cf.get("medical_findings") or {}
         answer.update(cost_usd=round(cf.get("cost_usd", 0.0), 5), team_log=cf.get("log", []),
+                      verification=cf.get("verification"), judge_rounds=cf.get("decide_rounds"),
+                      evidence={"medical": {k: medical.get(k) for k in ("findings", "missing")},
+                                "policy": (cf.get("policy_findings") or {}).get("passages", [])},
+                      debate={"patient": cf.get("patient_case"), "insurer": cf.get("insurer_case"),
+                              "rebuttals": cf.get("rebuttals")},
                       unresolved_problems=cf.get("problems") or [])
         root.update(output={"decision": answer.get("decision"), "problems": answer["unresolved_problems"]})
     flush()

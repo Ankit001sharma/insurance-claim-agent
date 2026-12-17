@@ -84,6 +84,158 @@ Session 2 done (cleanup):
 - Fixes: runner stops after 3 cases in a row cannot reach the API; temperature 0 for agent calls (repeatable scores); test for rate-limit retry made compatible with real LiteLLM.
 - Conclusion: more prompt tuning on Flash-Lite is not worth it. Next: week 3 multi-agent (debate + verifier), and/or a stronger model for the decision.
 
+## 16 Dec - Day 11: team skeleton
+- backend/graph/state.py: the shared case file (CaseFile). Agents only read/write it; the log records who did what.
+- backend/graph/team.py: LangGraph graph intake -> case_manager -> research/debate/decide/verify -> case_manager ... -> END.
+  Case manager routes by what is missing from the case file. research/debate are placeholders (Days 12-13);
+  decide = single agent as stand-in; verify = code checks. MAX_DECIDE_ROUNDS=1 until the decider takes verifier notes.
+- backend/core/tracing.py: optional Langfuse tracing (no keys or TRACING=off -> does nothing). Each case = one trace
+  (session = case id); each node a step; each model call a generation with tokens and cost.
+- evals: --system team. Tests: tests/test_team.py.
+
+## 16 Dec - dev re-run (temperature 0): 83.3% decisions, grounds recall 0.76, precision 0.66, rules recall 0.60,
+   30 verified rule citations, 0 errors, $0.14. Baseline for the team. Wrong: HNR-014/018/019 (accepted, should contest), HNR-020.
+
+## 16 Dec - Day 12: researchers
+- backend/agents/policy_researcher.py: searches 2-4 times, submits passages tagged rule + which side it helps.
+  Code keeps only quotes found word for word in chunks it retrieved.
+- backend/agents/medical_evidence.py: one call; lists findings per medical point with a case quote.
+  CODE decides the source from where the quote sits: record (Facts lines) / insurer_claim / patient_claim;
+  unverifiable quotes dropped. Also lists key records that are missing (doctor's advice, treatment, diagnosis, 24h).
+- backend/graph/briefing.py renders both into a briefing; the decider (single agent) reads it and can cite
+  the researcher's chunk_ids directly (single_agent.run briefing= / known_chunks=).
+- Graph: case_manager routes policy_research -> medical_evidence -> debate (placeholder) -> decide -> verify.
+- Tests: tests/test_researchers.py.
+
+## 16 Dec - Day 13: debate
+- backend/agents/debate.py: argue(side) - policyholder's advocate / insurer's counsel, 1-4 points each with a
+  ground from that side's vocabulary and a citation (case quote or a chunk the policy researcher retrieved);
+  code drops points whose quote is not found. Each side also names the other side's best argument.
+  rebut(side) - answers the other side's points by number or concedes them; unsupported quotes are flagged.
+- Graph: ... medical_evidence -> patient_advocate -> insurer_counsel -> rebuttal -> judge -> verify.
+  Judge = single agent loop reading briefing + debate (briefing.render_debate, with a judge note:
+  records over claims, insurer proves its exclusion, concessions count, many rejections are valid).
+- REBUTTAL_ROUND flag in team.py (False saves 2 calls/case). ~12 model calls per case now.
+- Tests: tests/test_debate.py.
+
+## 16 Dec - Day 14: verifier + new scores
+- backend/agents/verifier.py: one call. Per ground/rule: supports / partly / does_not_support (is the quote
+  PROOF of the point, not just present). Also ignored_records: Facts lines pointing the other way that the
+  decision does not deal with (checked by code to be real record lines; both directions).
+- verify node = code validate + verifier. Problems go back to the judge as VERIFIER'S NOTES (with its previous
+  decision); MAX_DECIDE_ROUNDS=2, so at most one send-back. Final unresolved problems are reported.
+- Scorer: contest_cases_right / accept_cases_right (bias check), partial_cases_recognised (contest +
+  partly_admissible_expenses on cases where only part should be paid).
+- Calls per case: ~13 if verified first time, ~17 with a send-back.
+
+## 16 Dec - Day 15 tool (runs pending: free quota used up)
+- evals/compare.py: two reports side by side, re-scored with the current scorer on the cases in BOTH
+  (old reports get the bias/partial scores; a run that stopped early is compared fairly). Lists fixed/broke.
+  python -m evals.compare --latest single_agent team --set dev
+- To do when quota allows: team on dev (full) and held-out; compare with single agent.
+
+## 16 Dec - Week 4, Day 16: deadline engine (code only, no model)
+- backend/rules/deadlines.py: assess(events, today, claim_amount) -> stage, deadlines (open/met/missed/overdue,
+  days left/late), next actions, warnings, penalty, assumptions. Every deadline names a rule; quoted rules carry
+  chunk_id + exact quote, verified by test against chunks.jsonl.
+  From our index: Ombudsman Rules 2017 r14(3) (rejected / no reply in 1 month of receipt / not satisfied;
+  within 1 year; no-reply year starts 1 month after SENDING), r14(4) condonation, r14(5) not if in court,
+  r17(3) Rs 50 lakh cap, r17(4) award in 3 months, r17(6) insurer complies in 30 days; MC Health 2024 para 19
+  (reply must name Ombudsman), para 20 (Rs 5000/day penalty).
+  NOT in index yet: insurer's 14-day resolution (MC Protection of Policyholders' Interests, 5 Sep 2024) and
+  Bima Bharosa -> source_note. TODO: download that circular and add to documents.json.
+- backend/core/clock.py: today() with a simulated clock (set_today / SIMULATED_TODAY).
+- Week 4 next: Day 17 case lifecycle graph with pause/resume (LangGraph checkpointer, waits for events);
+  Day 18 drafting agent (complaint to insurer, Ombudsman complaint) citing the assessment; Day 19 escalation
+  agent + replaying a case on the simulated clock; Day 20 tests/eval of the whole flow.
+
+## 16 Dec - Day 17: case lifecycle (pause / resume)
+- backend/graph/lifecycle.py: graph assess -> plan -> wait (interrupt) -> plan ... -> END when closed.
+  State saved by LangGraph SqliteSaver in data/app/cases.sqlite (gitignored: real cases = personal data),
+  thread = case id. API: open_case, record_event (resume), check (re-plan on today's date), status, list_cases.
+  Assessment runs once (team) or is reused from an eval report; only a short version is kept.
+  An 'accept' assessment advises against contesting until the user records decided_to_contest.
+- deadlines.validate_event: refuses unknown kinds, bad/future dates, out-of-order events (reply before
+  complaint, award before filing), missing outcomes, duplicates; the reason is shown, nothing recorded.
+- scripts/case.py: open / event / check / status / list, --today for the simulated clock,
+  --from-run to reuse an eval decision (no model calls).
+- requirements: langgraph-checkpoint-sqlite==3.1.3. Tests: tests/test_lifecycle.py (incl. restart from SQLite).
+
+## 17 Dec - Day 18: drafting agent (plan: docs/BUILD_PLAN.md)
+- Start of session: 1 test failed because langgraph-checkpoint-sqlite (already pinned in requirements.txt)
+  was not installed in .venv. Installed it; 73/73 passed before any change.
+- CLAUDE.md: Agents and Stack sections brought up to date; points to docs/BUILD_PLAN.md.
+- backend/core/citations.py: verify(citation, case_text, chunks, extra_texts) is the one quote check
+  (moved from debate._verify, which is now a thin alias); extra_texts lets a quote point at a named text
+  such as {"source": "insurer_reply"} (Day 19). load_chunks(ids) reads chunks from chunks.jsonl.
+- backend/core/text.py: format_inr (Rs 1,48,500) and format_date (3 January 2025).
+- backend/agents/drafter.py + prompts drafter_insurer_complaint.md, drafter_ombudsman.md:
+  draft(kind, case_input, assessment, deadline_status, known_chunks, events, note) -> subject, paragraphs
+  (each with verified citations), removed, placeholders_left, problems, text, cost_usd.
+  Code checks (check_draft): facts/grounds/rules paragraphs must cite and every citation must verify; words
+  in double quotes must exist in the case or a passage; no typed dates/years/amounts outside quotes (a
+  law's year like "Rules, 2017" is allowed); only known {placeholders} and [BLANKS]; every letter needs a
+  grounds and a relief paragraph; the Ombudsman letter needs {amount_claimed}, {complaint_date} and the
+  Rule 14(5) court/consumer forum/arbitrator declaration. Up to 2 resubmits, then failing paragraphs are
+  dropped into `removed`; letter-level problems stay listed in `problems` (shown as a warning).
+  Rule 14 contents taken from ombudsman-rules-2017:p9:c1 (r14(2)), p9:c2-c4 (r14(3), r14(5)); interest
+  from p11:c1 (r17(7)), the only interest rule in the index. Dates and amounts are filled by code; unknown
+  values show as blanks ([DATE OF REJECTION LETTER], [AMOUNT CLAIMED]). Letter frame (date, To/From,
+  sign-off, enclosures) written by code. "accept" assessment: refuses (no model call) until decided_to_contest.
+- Lifecycle: assess -> plan -> draft -> wait. State keeps full_assessment (whole answer, no trace) and drafts
+  (status draft/approved, version, approved_on). Insurer complaint drafted once rejection_received is
+  recorded and the next action is to send it; Ombudsman complaint when file_with_ombudsman appears.
+  Not re-drafted on a re-check; re-drafted (version + 1) after draft_revision_requested with the note.
+  approve_draft action shown until approved; sending/filing without an approved draft = warning only.
+  A failed drafting call becomes a warning and is retried on the next check. The claim amount given at
+  opening (--amount) is passed to the drafter when the facts lack one.
+- deadlines: new events draft_approved (draft) and draft_revision_requested (draft, note); both repeatable;
+  approving a draft that does not exist or is already approved is refused.
+- scripts/case.py: draft CASE KIND (paragraphs with their sources, removed, the letter, blanks to fill),
+  approve CASE KIND, revise CASE KIND "note".
+- Tests: tests/test_citations.py, tests/test_drafter.py, more in tests/test_lifecycle.py. 106 pass, no API calls.
+  A dry run with a scripted fake model on the real HNR-001 single-agent answer, real prompts and real chunks
+  showed the whole flow (typed date sent back twice, then dropped and listed).
+- Real run by the owner (D18 = HNR-001 from the single-agent report, --amount 45000): draft v1 waiting for
+  approval, 6 paragraphs, every one with its sources, nothing removed, no problems, amount filled by code
+  (Rs 45,000), blanks listed. Day 18 done.
+- Known weakness seen in that letter: the claim is with Oriental but the policy quotes come from the Star
+  policy (review item B9: only Star wording is indexed). A real case needs the user's own policy indexed.
+
+## 17 Dec - Day 19: reply reader, escalation advisor, scenario replay
+- backend/rules/parse.py: parse_date (03/01/2025 day first, 3 Jan 2025, 3rd January 2025, 2025-01-03,
+  January 3, 2025) and parse_amounts (Rs/INR/₹/rupees, "/-", lakh). Plain code.
+- backend/agents/reply_reader.py + prompts/reply_reader.md: read_reply(reply_text, case_input) -> outcome,
+  amount offered, Ombudsman details, reasons (each quote checked against the letter; others dropped),
+  new_grounds, reply date, needs_confirmation, proposed_event. Code re-reads the amount from the words the
+  model quotes (the letter wins on a disagreement, flagged); the date is parsed by code from words that must
+  be in the letter; "Ombudsman details given" is false if the letter never says "Ombudsman".
+- backend/agents/advisor.py + prompts/advisor.md: advise(status, full_assessment, reply_reading). Options only
+  from status["actions"] (others dropped, missing ones added in the engine's words); recommendation must be an
+  open action; each reason cites a deadline rule key or a checked quote; typed dates/amounts dropped, the
+  model uses placeholders ({shortfall}, {amount_offered}, {due_<deadline id>}) filled by code. One resubmit.
+- deadlines: "amounts" (claimed, offered, shortfall by code); accept_offer action on a partly reply;
+  insurer_reply may carry amount_offered_inr (validated); the "reply does not name the Ombudsman" warning
+  stops once the case is filed with the Ombudsman.
+- Lifecycle: assess -> plan -> draft -> advise -> wait. propose_reply(case_id, text) reads the reply, keeps
+  the letter in documents["insurer_reply"] and the reading in reply_reading, records nothing; the user
+  confirms with record_event(proposed_event). Later drafts can quote the reply ({"source": "insurer_reply"}).
+  Advice is refreshed when the stage OR the set of open options changes (not on re-checks, not on approving
+  a draft): the plan said "stage", but in the accept -> decided_to_contest case the stage stays "rejected"
+  while the options change completely. An unapproved or approved-but-not-filed Ombudsman draft written
+  before the insurer replied is re-drafted once with the reply (version + 1).
+  Fixed (Day 17 bug): closed_by_user now clears the next actions.
+- backend/agents/fake.py: canned_assessment(case_input, decision) and fake_chat (answers the drafter and
+  advisor from what they were shown). Day 20 will base the canned answer on a real saved team answer.
+- data/scenarios/ (synthetic): 1 no reply -> Ombudsman, 1-year warning; 2 rejected without Ombudsman details
+  -> award allowed -> paid late, penalty Rs 75,000; 3 partial offer Rs 30,000 of Rs 48,500 (advice says
+  Rs 18,500) -> accepted, closed; 4 accept -> decided_to_contest -> drafts appear.
+  scripts/replay.py runs them with fakes and prints a timeline; exit code 1 if an expectation fails.
+- scripts/case.py: `reply CASE FILE` (reading + the event command to confirm it), event --offered, advice shown.
+- Tests: test_reply_reader.py, test_advisor.py, test_scenarios.py (guard: fails if a model is called),
+  more in test_lifecycle.py. 141 pass, no API calls.
+- Note: the existing D18 case will get its first advice (1 model call) on the next event or check.
+
 ## Log
 - 14 Dec: first full run 79.2%. Fixes: required document citations, self-correction loop, stay hours by code.
 - 11 Dec: repo created (github.com/Ankit001sharma/insurance-claim-agent). Source files renamed. Day 6 done.

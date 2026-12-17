@@ -1,0 +1,37 @@
+{
+  "name": "1_no_reply_from_insurer",
+  "description": "The insurer never answers the complaint: the Ombudsman opens after one month, and a warning comes near the one-year limit.",
+  "decision": "contest",
+  "claim_amount_inr": 52000,
+  "case_input": {
+    "id": "SCN-1",
+    "insurer": "Example General Insurance",
+    "rejection_reason_as_written": "Hospitalisation not required; the condition could be managed as OPD",
+    "facts": {"admission": "2025-01-02", "discharge": "2025-01-04", "hours_in_hospital": null,
+              "diagnosis": "Dengue fever with low platelet count",
+              "treatment_given": "IV fluids and platelet monitoring every 6 hours",
+              "doctor_advised_admission": true, "amount_claimed_inr": 52000},
+    "insurer_argument": "Platelet count did not need admission",
+    "complainant_argument": "My doctor admitted me because my platelets were falling"
+  },
+  "steps": [
+    {"today": "2025-01-12", "open": {"events": [{"kind": "rejection_received", "on": "2025-01-10"}]},
+     "expect": {"stage": "rejected", "actions_include": ["approve_draft", "send_complaint_to_insurer"],
+                "drafts_include": ["insurer_complaint"]}},
+    {"today": "2025-01-13", "approve": "insurer_complaint",
+     "expect": {"actions_include": ["send_complaint_to_insurer"], "actions_exclude": ["approve_draft"]}},
+    {"today": "2025-01-15", "event": {"kind": "complaint_sent", "on": "2025-01-15"},
+     "expect": {"stage": "complaint_with_insurer", "actions_include": ["wait_for_insurer"],
+                "drafts_exclude": ["ombudsman_complaint"]}},
+    {"today": "2025-02-01", "check": true,
+     "expect": {"actions_include": ["wait_for_insurer", "escalate_on_bima_bharosa"]}},
+    {"today": "2025-02-16", "check": true,
+     "expect": {"actions_include": ["approve_draft", "file_with_ombudsman"], "drafts_include": ["ombudsman_complaint"]}},
+    {"today": "2026-02-01", "check": true,
+     "expect": {"warnings_include": ["Ombudsman deadline in 14 day(s)"]}},
+    {"today": "2026-02-02", "approve": "ombudsman_complaint",
+     "expect": {"actions_exclude": ["approve_draft"], "actions_include": ["file_with_ombudsman"]}},
+    {"today": "2026-02-02", "event": {"kind": "ombudsman_filed", "on": "2026-02-02"},
+     "expect": {"stage": "at_ombudsman", "actions_exclude": ["file_with_ombudsman"]}}
+  ]
+}

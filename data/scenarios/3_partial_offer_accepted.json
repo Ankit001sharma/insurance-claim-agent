@@ -1,0 +1,34 @@
+{
+  "name": "3_partial_offer_accepted",
+  "description": "The insurer offers part of the claim in reply to the complaint; the policyholder accepts and the case closes.",
+  "decision": "contest",
+  "claim_amount_inr": 48500,
+  "case_input": {
+    "id": "SCN-3",
+    "insurer": "Example General Insurance",
+    "rejection_reason_as_written": "Hospitalisation not justified; treatment could be done as OPD",
+    "facts": {"admission": "2025-03-25", "discharge": "2025-03-27", "hours_in_hospital": null,
+              "diagnosis": "Acute gastroenteritis with dehydration",
+              "treatment_given": "IV fluids, IV antibiotics",
+              "doctor_advised_admission": true, "amount_claimed_inr": 48500},
+    "insurer_argument": "Could have been treated with oral rehydration at home",
+    "complainant_argument": "I was severely dehydrated and could not keep fluids down"
+  },
+  "steps": [
+    {"today": "2025-04-02", "open": {"events": [{"kind": "rejection_received", "on": "2025-04-01"}]},
+     "expect": {"stage": "rejected", "drafts_include": ["insurer_complaint"]}},
+    {"today": "2025-04-02", "approve": "insurer_complaint", "expect": {"actions_exclude": ["approve_draft"]}},
+    {"today": "2025-04-03", "event": {"kind": "complaint_sent", "on": "2025-04-03"},
+     "expect": {"stage": "complaint_with_insurer"}},
+    {"today": "2025-04-16",
+     "reply_text": "15th April 2025\nDear Sir/Madam,\nWith reference to your grievance, we have reviewed the claim. The stay beyond the first day was not medically necessary. As a goodwill gesture we offer Rs. 30,000/- as full and final settlement. If you are not satisfied, you may approach the Insurance Ombudsman, Example City, 2nd Floor, Example Building, email bimalokpal.example@cioins.co.in.\nGrievance Cell",
+     "reading": {"outcome": "partly", "amount_offered_inr": 30000, "amount_quote": "Rs. 30,000/-",
+                 "ombudsman_details_given": true, "reply_date_text": "15th April 2025",
+                 "reasons": [{"reason": "longer stay not needed", "quote": "The stay beyond the first day was not medically necessary", "new": true}]},
+     "expect": {"stage": "insurer_replied", "actions_include": ["accept_offer", "file_with_ombudsman"],
+                "advice_mentions": "Rs 18,500", "needs_confirmation": 0}},
+    {"today": "2025-04-20", "event": {"kind": "closed_by_user", "on": "2025-04-20"},
+     "expect": {"stage": "closed_by_user", "closed": true,
+                "actions_exclude": ["accept_offer", "file_with_ombudsman", "escalate_on_bima_bharosa"]}}
+  ]
+}

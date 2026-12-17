@@ -1,0 +1,26 @@
+{
+  "name": "4_accept_then_contest",
+  "description": "The assessment finds the rejection likely valid; nothing is drafted until the policyholder decides to contest anyway.",
+  "decision": "accept",
+  "claim_amount_inr": 18000,
+  "case_input": {
+    "id": "SCN-4",
+    "insurer": "Example Health Insurance",
+    "rejection_reason_as_written": "Admission primarily for investigation; no active treatment given",
+    "facts": {"admission": "2025-04-28", "discharge": "2025-04-29", "hours_in_hospital": 20,
+              "diagnosis": "Headache under evaluation",
+              "treatment_given": "MRI brain and blood tests; oral painkillers",
+              "doctor_advised_admission": null, "amount_claimed_inr": 18000},
+    "insurer_argument": "Only investigations were done, which are excluded",
+    "complainant_argument": "I was worried it was serious"
+  },
+  "steps": [
+    {"today": "2025-05-03", "open": {"events": [{"kind": "rejection_received", "on": "2025-05-01"}]},
+     "expect": {"stage": "rejected", "actions_include": ["review_assessment"],
+                "actions_exclude": ["send_complaint_to_insurer"], "drafts_exclude": ["insurer_complaint"]}},
+    {"today": "2025-05-04", "check": true, "expect": {"drafts_exclude": ["insurer_complaint"]}},
+    {"today": "2025-05-05", "event": {"kind": "decided_to_contest", "on": "2025-05-05"},
+     "expect": {"actions_include": ["approve_draft", "send_complaint_to_insurer"],
+                "actions_exclude": ["review_assessment"], "drafts_include": ["insurer_complaint"]}}
+  ]
+}

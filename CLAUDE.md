@@ -11,7 +11,9 @@ Bima Bharosa, then the Insurance Ombudsman).
 - Every complaint is approved by a human and submitted by the user. No auto-submission.
 
 ## Agents
-Case manager, Policy, Medical evidence, Regulation, Advocate, Insurer (devil's advocate), Verifier.
+Case manager (routing, code), policy researcher, medical evidence agent, policyholder's advocate,
+insurer's counsel, judge, verifier, drafter (complaint letters), plus the code-only deadline engine
+(backend/rules/deadlines.py).
 
 ## Non-negotiable rules
 1. Every factual claim carries a citation: document id, page and the exact source text.
@@ -25,15 +27,18 @@ Case manager, Policy, Medical evidence, Regulation, Advocate, Insurer (devil's a
 8. Secrets live in .env only. Never commit .env or real personal data.
 
 ## How we work
+- Current plan (Days 18-25): docs/BUILD_PLAN.md. Read the day's section before starting.
 - One small task per session, with a clear "done when".
 - Run the code after each change; run evals before committing.
 - Start each session by reading PROGRESS.md; end it by updating PROGRESS.md.
 
 ## Stack
-Python 3.12, LiteLLM (model switching), Gemini Flash-Lite on the free tier (Mistral's free API needs a
-subscription on this account; Claude to be compared in week 6), pypdf, plain-Python search (BM25 +
-embeddings). Planned: LangGraph (week 3), Langfuse tracing, FastAPI, Postgres + pgvector, Next.js
-frontend (weeks 9-10).
+Python 3.14 locally (container: 3.12/3.13), LiteLLM (model switching), Gemini Flash-Lite on the free
+tier (Mistral's free API needs a subscription on this account; Claude to be compared in week 6), pypdf,
+plain-Python search (BM25 + embeddings), LangGraph (agent team and case lifecycle), Langfuse tracing.
+Days 21-25: FastAPI backend, React + Vite + TypeScript frontend. Storage: SQLite locally (data/app/),
+Postgres later.
+Current plan: docs/BUILD_PLAN.md.
 Vocabulary of grounds and rules: backend/core/vocab.py (agents and evals both use it).
 Test sets: data/cases (dev, used while building), data/heldout_cases (held-out, never tune on it).
 Hosting: its own new Google Cloud project (not shared with MecroTech projects).

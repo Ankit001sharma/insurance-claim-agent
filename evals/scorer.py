@@ -14,6 +14,10 @@ A system answer for one case looks like:
   ]
 }
 Plain strings are also accepted for rules (used by the baselines and the oracle).
+
+Besides accuracy, the summary shows right answers separately for cases the patient should win
+(contest_cases_right) and the insurer should win (accept_cases_right), to expose a bias towards one
+side, and how many "pay part of the claim" cases were recognised (partial_cases_recognised).
 """
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -68,6 +72,9 @@ class CaseScore:
     rules_recall: float
     unknown_terms: list = field(default_factory=list)
     citations: dict = field(default_factory=dict)
+    expected_decision: str = ""
+    partial_expected: bool = False      # the right outcome is "pay part of the claim"
+    partial_recognised: bool = False    # contested AND argued that part is payable
 
 
 def score_case(case: dict, answer: dict) -> CaseScore:
@@ -95,6 +102,9 @@ def score_case(case: dict, answer: dict) -> CaseScore:
         rules_recall=len(exp_r & set(got_rules)) / len(exp_r) if exp_r else 1.0,
         unknown_terms=unknown,
         citations=cites,
+        expected_decision=exp["decision"],
+        partial_expected=bool(exp.get("partial")),
+        partial_recognised=answer.get("decision") == "contest" and "partly_admissible_expenses" in got_g,
     )
 
 
@@ -111,5 +121,14 @@ def summarise(scores: list[CaseScore]) -> dict:
         "grounds_precision": round(sum(s.grounds_precision for s in scores) / n, 3),
         "rules_recall": round(sum(s.rules_recall for s in scores) / n, 3),
         "cases_with_unknown_terms": sum(bool(s.unknown_terms) for s in scores),
+        # Bias check: right answers among cases the patient should win, and among cases the insurer should win.
+        "contest_cases_right": _ratio([s.decision_correct for s in scores if s.expected_decision == "contest"]),
+        "accept_cases_right": _ratio([s.decision_correct for s in scores if s.expected_decision == "accept"]),
+        # Cases where only part of the claim should be paid: did the system contest for that part?
+        "partial_cases_recognised": _ratio([s.partial_recognised for s in scores if s.partial_expected]),
         "citations": cites,
     }
+
+
+def _ratio(flags: list[bool]) -> str:
+    return f"{sum(flags)}/{len(flags)}"

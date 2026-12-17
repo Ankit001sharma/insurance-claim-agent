@@ -15,10 +15,14 @@ class CaseFile(TypedDict, total=False):
     stay: dict                  # length of stay worked out by code (backend/rules/stay.py)
 
     # --- filled by the specialists ---
-    evidence: dict              # Day 12: researchers - what the records prove vs what is only claimed
-    arguments: dict             # Day 13: debate - {"patient": ..., "insurer": ..., "rebuttal": ...}
+    policy_findings: dict       # policy researcher: clauses and regulations for both sides (quotes checked)
+    medical_findings: dict      # medical evidence agent: what the records prove vs what is only claimed
+    patient_case: dict          # policyholder's advocate: opening points (quotes checked)
+    insurer_case: dict          # insurer's counsel: opening points (quotes checked)
+    rebuttals: dict             # {"patient": reply to insurer, "insurer": reply to patient}
     assessment: dict            # the decision with grounds, rules and verified citations
-    problems: list[str]         # Day 14: verifier - what is wrong with the assessment (empty = passed)
+    problems: list[str]         # verifier: what is wrong with the assessment (empty = passed)
+    verification: dict          # verifier agent's checks: verdict per ground/rule, ignored records
 
     # --- bookkeeping ---
     next_step: str              # the case manager's choice of who works next
