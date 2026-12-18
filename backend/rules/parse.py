@@ -3,10 +3,13 @@
     parse_date("3rd January 2025")  -> date(2025, 1, 3)      (None if it is not a clear date)
     date_text("Dated 3rd January 2025.") -> "3rd January 2025"
     parse_amounts("Rs. 30,000/- only") -> [30000.0]
+    parse_amount("48,500.00")       -> 48500.0               (a bare number, e.g. from a bill's total)
+    parse_time("03/01/2025 10:30 PM") -> time(22, 30)
+    parse_hours("about 36 hours")   -> 36.0
 Indian letters write numeric dates day first: 03/01/2025 is 3 January 2025.
 """
 import re
-from datetime import date
+from datetime import date, time
 
 _MONTHS = {m: i for i, m in enumerate(
     ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"], 1)}
@@ -58,3 +61,41 @@ def parse_amounts(text: str | None) -> list[float]:
             value = float(whole.replace(",", "") + (f".{paise}" if paise else ""))
             found.append((m.start(), value * 100_000 if lakh else value))
     return list(dict.fromkeys(v for _, v in sorted(found)))
+
+
+def parse_amount(text: str | None) -> float | None:
+    """The one amount in the text: rupees as parse_amounts reads them, or a bare number. None if unclear."""
+    found = parse_amounts(text)
+    if found:
+        return found[0] if len(found) == 1 else None
+    m = re.fullmatch(_NUMBER, (text or "").strip())
+    return float(m.group(1).replace(",", "") + (f".{m.group(2)}" if m.group(2) else "")) if m else None
+
+
+def parse_time(text: str | None) -> time | None:
+    """The one clear time of day in the text (its date, if any, is ignored): 10:30 AM, 2.15 pm, 14:20, 1420 hrs.
+    A bare "10.30" is not clear. None if there is no time, or more than one."""
+    text = text or ""
+    written = date_text(text)
+    if written:
+        text = text.replace(written, " ")
+    found = []
+    for m in re.finditer(r"(?<![\d:.])(\d{1,2})(?:([:.]?)(\d{2}))?(?::\d{2})?\s*(a\.?m\b|p\.?m\b|hrs\b|hours\b)?", text, re.I):
+        hour, sep, minute, suffix = int(m.group(1)), m.group(2), m.group(3), (m.group(4) or "").lower()
+        half = suffix[:1] if suffix[:1] in ("a", "p") else ""
+        if not (half or (minute and (sep == ":" or suffix))):
+            continue
+        if half:
+            if not 1 <= hour <= 12:
+                return None
+            hour = hour % 12 + (12 if half == "p" else 0)
+        if hour > 23 or int(minute or 0) > 59:
+            return None
+        found.append(time(hour, int(minute or 0)))
+    return found[0] if len(found) == 1 else None
+
+
+def parse_hours(text: str | None) -> float | None:
+    """A length of time written in hours ("36 hours", "22.5 hrs"). None if there is not exactly one."""
+    found = re.findall(r"(?<![\d:.])(\d{1,4}(?:\.\d+)?)\s*(?:hours?|hrs?)\b", text or "", re.I)
+    return float(found[0]) if len(found) == 1 else None

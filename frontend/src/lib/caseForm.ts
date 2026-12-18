@@ -1,6 +1,7 @@
 // The new-case form: its fields as typed, the checks that mirror the API's, and the request body.
 // The length of stay is NOT worked out here: the backend (backend/rules/stay.py) owns that rule.
-import type { NewCase } from '../api/types'
+import type { NewCase, UploadedDocument } from '../api/types'
+import type { FactSources } from './papers'
 
 export type CaseForm = {
   insurer: string
@@ -67,7 +68,7 @@ function numberOrNull(value: string): number | null {
   return value.trim() ? Number(value) : null
 }
 
-export function toNewCase(form: CaseForm): NewCase {
+export function toNewCase(form: CaseForm, documents: UploadedDocument[] = [], sources: FactSources = {}): NewCase {
   return {
     insurer: form.insurer.trim(),
     rejection_reason_as_written: form.rejection_reason_as_written.trim(),
@@ -84,6 +85,8 @@ export function toNewCase(form: CaseForm): NewCase {
     },
     insurer_argument: form.insurer_argument.trim(),
     complainant_argument: form.complainant_argument.trim(),
+    documents,
+    fact_sources: sources as NewCase['fact_sources'],
   }
 }
 

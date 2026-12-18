@@ -66,7 +66,7 @@ def detail(case: dict) -> dict:
             "case_text": render_case(case["case_input"]),
             "trace_url": (case.get("full_assessment") or {}).get("trace_url"),
             "assessment": case.get("full_assessment"),
-            "lifecycle": state}
+            "lifecycle": state, **store.get_uploads(case["id"])}
 
 
 def all_deadlines() -> list[dict]:

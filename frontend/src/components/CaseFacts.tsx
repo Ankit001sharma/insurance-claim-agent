@@ -1,5 +1,6 @@
 import type { CaseDetail } from '../api/types'
 import { FACT_LABELS, showDate, showRupees } from '../lib/labels'
+import { CitationChip } from './CitationChip'
 import { Panel } from './Panel'
 
 function show(key: string, value: unknown): string {
@@ -10,25 +11,30 @@ function show(key: string, value: unknown): string {
   return String(value)
 }
 
-/** The case as the user entered it. */
+/** The case as the user entered it, with the paper each accepted fact came from. */
 export function CaseFacts({ item }: { item: CaseDetail }) {
   const input = item.case_input as Record<string, unknown>
   const facts = (input.facts ?? {}) as Record<string, unknown>
-  const rows: [string, string][] = [
-    ['Insurer', show('', input.insurer)],
-    ['Rejection letter dated', showDate(item.rejection_date)],
-    ['Rejection reason', show('', input.rejection_reason_as_written)],
-    ...Object.entries(FACT_LABELS).map(([k, label]): [string, string] => [label, show(k, facts[k])]),
-    ['Insurer says', show('', input.insurer_argument)],
-    ['Policyholder says', show('', input.complainant_argument)],
+  const rows: [string, string, string][] = [
+    ['insurer', 'Insurer', show('', input.insurer)],
+    ['rejection_date', 'Rejection letter dated', showDate(item.rejection_date)],
+    ['rejection_reason_as_written', 'Rejection reason', show('', input.rejection_reason_as_written)],
+    ...Object.entries(FACT_LABELS).map(([k, label]): [string, string, string] => [k, label, show(k, facts[k])]),
+    ['insurer_argument', 'Insurer says', show('', input.insurer_argument)],
+    ['complainant_argument', 'Policyholder says', show('', input.complainant_argument)],
   ]
   return (
     <Panel id="facts" title="Case facts">
       <dl className="flex flex-col gap-2 text-sm">
-        {rows.map(([label, value]) => (
-          <div key={label}>
+        {rows.map(([field, label, value]) => (
+          <div key={field}>
             <dt className="text-xs text-muted">{label}</dt>
-            <dd className="break-words">{value}</dd>
+            <dd className="break-words">
+              {value}
+              {item.fact_sources?.[field]?.map((c) => (
+                <span key={`${c.source}-${c.page}-${c.value}`} className="mt-1 block"><CitationChip citation={c} /></span>
+              ))}
+            </dd>
           </div>
         ))}
       </dl>

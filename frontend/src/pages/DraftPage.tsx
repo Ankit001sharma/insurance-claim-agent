@@ -45,7 +45,7 @@ export function DraftPage() {
   }
   const letter = fillBlanks(draft.text, values)
   return (
-    <SourceDrawerProvider caseText={item.case_text} letters={life?.letters}>
+    <SourceDrawerProvider documents={item.documents} caseText={item.case_text} letters={life?.letters}>
       <article aria-labelledby="draft-title" className="flex flex-col gap-6">
         <header>
           {crumbs}

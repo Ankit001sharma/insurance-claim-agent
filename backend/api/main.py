@@ -19,7 +19,7 @@ from starlette.requests import Request
 
 from backend import store
 from backend.api import auth
-from backend.api.routes import cases, overview, signin
+from backend.api.routes import cases, documents, overview, signin
 from backend.core import db
 from backend.core.clock import use_today
 from backend.core.config import flag
@@ -101,6 +101,7 @@ app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"], allo
                    allow_headers=["*"])
 app.include_router(signin.router)
 app.include_router(cases.router)
+app.include_router(documents.router)
 app.include_router(overview.router)
 if (FRONTEND_DIST / "index.html").is_file():
     serve_frontend(app, FRONTEND_DIST)

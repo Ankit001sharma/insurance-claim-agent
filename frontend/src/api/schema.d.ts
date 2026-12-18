@@ -257,6 +257,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/documents/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read
+         * @description The text of one PDF or photo (the request body), page by page. Scans are read on this server; no
+         *     model is used and nothing is stored.
+         */
+        post: operations["read_api_documents_read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/documents/facts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Facts
+         * @description Facts found in the papers, each with its quote and page (one model call). Only proposals.
+         */
+        post: operations["facts_api_documents_facts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -530,6 +571,18 @@ export interface components {
             assessment?: components["schemas"]["Assessment"] | null;
             /** @description Present once the assessment is done */
             lifecycle?: components["schemas"]["Lifecycle"] | null;
+            /**
+             * Documents
+             * @default []
+             */
+            documents: components["schemas"]["UploadedDocument"][];
+            /**
+             * Fact Sources
+             * @default {}
+             */
+            fact_sources: {
+                [key: string]: components["schemas"]["FactCitation"][];
+            };
         };
         /** CaseSummary */
         CaseSummary: {
@@ -701,6 +754,40 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** DocumentPage */
+        DocumentPage: {
+            /** Page */
+            page: number;
+            /** Text */
+            text: string;
+            /**
+             * Scanned
+             * @description Read from a picture by text recognition, so it may have mistakes
+             * @default false
+             */
+            scanned: boolean;
+        };
+        /** DocumentRead */
+        DocumentRead: {
+            /** Pages */
+            pages: components["schemas"]["DocumentPage"][];
+            /**
+             * Unreadable Pages
+             * @description Pages on which no text could be read
+             * @default []
+             */
+            unreadable_pages: number[];
+            /**
+             * Scans
+             * @default []
+             */
+            scans: components["schemas"]["Scan"][];
+        };
+        /** DocumentsIn */
+        DocumentsIn: {
+            /** Documents */
+            documents: components["schemas"]["UploadedDocument"][];
+        };
         /**
          * Draft
          * @description A letter written by the drafter, checked by code. The user approves it and sends it themselves.
@@ -816,6 +903,28 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** FactCitation */
+        FactCitation: {
+            /**
+             * Source
+             * @description "upload:1" is the first document in the list
+             */
+            source: string;
+            /** Document */
+            document: string;
+            /** Page */
+            page: number;
+            /**
+             * Quote
+             * @description Full lines of the page
+             */
+            quote: string;
+            /**
+             * Value
+             * @description The words in the quote that state the fact
+             */
+            value: string;
+        };
         /** Facts */
         Facts: {
             /**
@@ -841,6 +950,35 @@ export interface components {
             doctor_advised_admission?: boolean | null;
             /** Amount Claimed Inr */
             amount_claimed_inr?: number | null;
+        };
+        /**
+         * FoundFact
+         * @description A proposal. Nothing is used until the user accepts it.
+         */
+        FoundFact: {
+            /** Field */
+            field: string;
+            /**
+             * Value
+             * @description As the form holds it: ISO dates, plain numbers, yes
+             */
+            value: string;
+            /** Citations */
+            citations: components["schemas"]["FactCitation"][];
+        };
+        /** FoundFacts */
+        FoundFacts: {
+            /**
+             * Facts
+             * @description A field appears more than once when the papers disagree
+             */
+            facts: components["schemas"]["FoundFact"][];
+            /**
+             * Dropped
+             * @description Proposals left out because code could not confirm them
+             * @default 0
+             */
+            dropped: number;
         };
         /** Ground */
         Ground: {
@@ -1064,6 +1202,20 @@ export interface components {
             insurer_argument: string;
             /** Complainant Argument */
             complainant_argument: string;
+            /**
+             * Documents
+             * @description Papers the facts were taken from
+             * @default []
+             */
+            documents: components["schemas"]["UploadedDocument"][];
+            /**
+             * Fact Sources
+             * @description Field -> where its value is in the documents, for facts the user accepted. Checked again by code; one that no longer matches its field is left out.
+             * @default {}
+             */
+            fact_sources: {
+                [key: string]: components["schemas"]["FactCitation"][];
+            };
         };
         /** NextDeadline */
         NextDeadline: {
@@ -1311,6 +1463,24 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /**
+         * Scan
+         * @description The picture of a scanned page, for the user to compare with the text. Never stored.
+         */
+        Scan: {
+            /** Page */
+            page: number;
+            /**
+             * Image
+             * @description A data: URL
+             */
+            image: string;
+            /**
+             * Boxes
+             * @description One per line of the page's text: left, top, right, bottom (0 to 1)
+             */
+            boxes: number[][];
+        };
         /** Source */
         Source: {
             /** Chunk Id */
@@ -1343,6 +1513,21 @@ export interface components {
             met_24h?: boolean | null;
             /** Text */
             text: string;
+        };
+        /**
+         * UploadedDocument
+         * @description The text of a paper the user uploaded. The file itself is not kept.
+         */
+        UploadedDocument: {
+            /** Name */
+            name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "rejection_letter" | "discharge_summary" | "hospital_bill" | "doctor_note" | "other";
+            /** Pages */
+            pages: components["schemas"]["DocumentPage"][];
         };
         /** ValidationError */
         ValidationError: {
@@ -1833,6 +2018,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Lifecycle"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_api_documents_read_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/pdf": string;
+                "image/jpeg": string;
+                "image/png": string;
+                "image/webp": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentRead"];
+                };
+            };
+        };
+    };
+    facts_api_documents_facts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoundFacts"];
                 };
             };
             /** @description Validation Error */

@@ -40,7 +40,7 @@ export function CasePage() {
 
   const reason = String(item.case_input.rejection_reason_as_written ?? item.title)
   return (
-    <SourceDrawerProvider caseText={item.case_text} letters={item.lifecycle?.letters}>
+    <SourceDrawerProvider documents={item.documents} caseText={item.case_text} letters={item.lifecycle?.letters}>
       <article aria-labelledby="case-title" className="flex flex-col gap-6">
         <header className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">

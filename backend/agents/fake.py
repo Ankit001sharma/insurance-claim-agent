@@ -1,7 +1,7 @@
 """Fake agents for replays, demos and UI work: instant, free, no model calls.
 
     canned_assessment(case_input, decision="contest")  -> a team-shaped answer citing the case text
-    fake_chat(messages, tools=...)                     -> stands in for llm.chat (drafter, advisor, reply reader)
+    fake_chat(messages, tools=...)                     -> stands in for llm.chat (drafter, advisor, reply and document readers)
     fake_agents()                                      -> assess_fn, draft_fn, advise_fn, read_fn, all fake
 
 The API uses these when AGENTS_FAKE=1, so UI work never spends the model quota.
@@ -167,6 +167,41 @@ def _reading(messages) -> dict:
     return out
 
 
+_PAPER = re.compile(r"<<< DOCUMENT (\d+) \((.*?)\), page \d+\n(.*?)\n>>>", re.S)
+_LABELS = [   # field, the label printed before it, the words taken as its value
+    ("admission_time", r"date (?:and|&) time of admission\s*:?", r"\S.*"),
+    ("discharge_time", r"date (?:and|&) time of discharge\s*:?", r"\S.*"),
+    ("admission", r"(?:date (?:(?:and|&) time )?of admission|admitted on)\s*:?", r"[\d/.-]{8,10}|\d{1,2} \w+ \d{4}"),
+    ("discharge", r"(?:date (?:(?:and|&) time )?of discharge|discharged on)\s*:?", r"[\d/.-]{8,10}|\d{1,2} \w+ \d{4}"),
+    ("diagnosis", r"(?:final )?diagnosis\s*:?", r"\S.*"),
+    ("treatment_given", r"treatment given\s*:?", r"\S.*"),
+    ("doctor_advised_admission", r"", r"advised (?:admission|hospitalisation)"),
+    ("amount_claimed_inr", r"(?:amount claimed|claimed amount|grand total)\s*:?", r"(?:Rs\.? ?)?[\d,]+(?:\.\d\d)?"),
+    ("rejection_date", r"date(?:d)?\s*:", r"\S.*"),
+    ("rejection_reason_as_written", r"reason(?: for (?:rejection|repudiation))?\s*:", r"\S.*"),
+]
+
+
+def _facts(messages) -> dict:
+    """Finds printed labels in the papers with patterns, as a stand-in for the model."""
+    out = []
+    for number, kind, text in _PAPER.findall(messages[1]["content"]):
+        letter = "rejection" in kind
+        for field, label, value in _LABELS:
+            if letter != field.startswith("rejection") and field != "amount_claimed_inr":
+                continue
+            for line in text.splitlines():
+                m = re.search(rf"(?:^|\b){label}\s*({value})", line, re.I)
+                if m:
+                    out.append({"field": field, "document": int(number), "value": m.group(1), "quote": line})
+                    if field != "diagnosis":         # provisional and final: show both, as papers often do
+                        break
+        if letter:
+            name = next((l for l in text.splitlines() if "insurance" in l.lower()), None)
+            out += [{"field": "insurer", "document": int(number), "value": name, "quote": name}] if name else []
+    return {"facts": out}
+
+
 def fake_chat(messages, tools=None, tier="fast", tracker=None):
     name = ((tools or [{}])[0].get("function") or {}).get("name")
     if name == "submit_draft":
@@ -175,6 +210,8 @@ def fake_chat(messages, tools=None, tier="fast", tracker=None):
         return tool_message(name, _advice(messages))
     if name == "submit_reading":
         return tool_message(name, _reading(messages))
+    if name == "submit_facts":
+        return tool_message(name, _facts(messages))
     raise NotImplementedError(f"fake_chat has no answer for tool '{name}'")
 
 

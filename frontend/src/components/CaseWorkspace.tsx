@@ -4,7 +4,7 @@ import { CaseFacts } from './CaseFacts'
 import { DeadlinesPanel } from './DeadlinesPanel'
 import { DebatePanel } from './DebatePanel'
 import { DecisionPanel } from './DecisionPanel'
-import { DocumentsPlaceholder } from './DocumentsPlaceholder'
+import { DocumentsPanel } from './DocumentsPanel'
 import { EvidencePanel } from './EvidencePanel'
 import { NextActions } from './NextActions'
 import { PathToResolution } from './PathToResolution'
@@ -29,7 +29,7 @@ export function CaseWorkspace({ item, steps }: { item: CaseDetail; steps: Progre
           {life && <NextActions caseId={item.id} life={life} />}
           {life && <DeadlinesPanel life={life} />}
           {life && <RecordPanel caseId={item.id} life={life} />}
-          <DocumentsPlaceholder names={life?.documents ?? []} />
+          <DocumentsPanel documents={item.documents ?? []} letters={life?.documents ?? []} />
           <CaseFacts item={item} />
         </div>
       </div>

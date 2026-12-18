@@ -30,6 +30,8 @@ CREATE TABLE IF NOT EXISTS cases (
 CREATE TABLE IF NOT EXISTS progress (
     case_id TEXT NOT NULL, seq INTEGER NOT NULL, at TEXT NOT NULL, agent TEXT NOT NULL, did TEXT NOT NULL,
     details TEXT, PRIMARY KEY (case_id, seq));
+CREATE TABLE IF NOT EXISTS uploads (
+    case_id TEXT PRIMARY KEY, documents TEXT NOT NULL, fact_sources TEXT NOT NULL);
 """
 
 
@@ -84,15 +86,27 @@ def _case(row) -> dict | None:
     return out
 
 
-def create_case(title: str, case_input: dict, rejection_date: str | None = None) -> str:
-    """Store a new case (job queued) and return its id: CF-0001, CF-0002, ..."""
+def create_case(title: str, case_input: dict, rejection_date: str | None = None,
+                documents: list[dict] | None = None, fact_sources: dict | None = None) -> str:
+    """Store a new case (job queued) and return its id: CF-0001, CF-0002, ...
+    documents: the text of the papers it was made from; fact_sources: field -> citations into them."""
     with _open(one_writer=True) as run:              # no two cases can get the same number
         n = run("SELECT COALESCE(MAX(CAST(SUBSTR(id, 4) AS INTEGER)), 0) + 1 AS n FROM cases").fetchone()["n"]
         case_id = f"CF-{n:04d}"
         run("INSERT INTO cases (id, created_at, title, case_input, rejection_date, job_status) "
             "VALUES (?, ?, ?, ?, ?, 'queued')",
             (case_id, _now(), title, json.dumps({**case_input, "id": case_id}), rejection_date))
+        if documents:
+            run("INSERT INTO uploads VALUES (?, ?, ?)",
+                (case_id, json.dumps(documents), json.dumps(fact_sources or {})))
     return case_id
+
+
+def get_uploads(case_id: str) -> dict:
+    """{"documents": [{name, kind, pages}], "fact_sources": {field: [citation]}}; empty for a typed-in case."""
+    with _open() as run:
+        row = run("SELECT * FROM uploads WHERE case_id = ?", (case_id,)).fetchone()
+    return {k: json.loads(row[k]) for k in ("documents", "fact_sources")} if row else {"documents": [], "fact_sources": {}}
 
 
 def get_case(case_id: str) -> dict | None:

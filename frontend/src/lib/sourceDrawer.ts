@@ -1,7 +1,11 @@
 import { createContext, useContext } from 'react'
-import type { Citation } from '../api/types'
+import type { Citation, Scan, UploadedDocument } from '../api/types'
 
-export type SourceDrawerApi = { open: (citation: Citation, opener: HTMLElement) => void }
+export type SourceDrawerApi = {
+  open: (citation: Citation, opener: HTMLElement) => void
+  documents: UploadedDocument[]
+  scans: Record<string, Scan[]>
+}
 
 export const SourceDrawerContext = createContext<SourceDrawerApi | null>(null)
 

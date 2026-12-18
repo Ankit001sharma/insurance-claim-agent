@@ -106,7 +106,7 @@ stores the image. A few minutes.
 ```powershell
 gcloud run deploy claim-fighter --image "${IMAGE}:v1" --region $REGION `
   --service-account $RUN_SA --allow-unauthenticated `
-  --min-instances 0 --max-instances 1 --memory 1Gi --cpu 1 --no-cpu-throttling --timeout 3600 `
+  --min-instances 0 --max-instances 1 --memory 2Gi --cpu 1 --no-cpu-throttling --timeout 3600 `
   --set-env-vars "AGENTS_FAKE=1,ALLOW_SIMULATED_TODAY=0,TRACING=off,LLM_MIN_INTERVAL_SECONDS=5,MAX_COST_PER_CASE_USD=0.50" `
   --set-secrets "GEMINI_API_KEY=gemini-api-key:latest,APP_PASSWORD=app-password:latest,SESSION_SECRET=session-secret:latest"
 ```
@@ -122,6 +122,8 @@ Why these flags:
 - `--no-cpu-throttling`: an assessment keeps running after the "create case" request has
   answered. Without this flag Cloud Run slows the CPU to almost nothing between requests and the
   assessment stalls. It is billed for the whole time the instance is up, not only during requests.
+- `--memory 2Gi`: reading a scanned page peaks near 700 MB before the real agents are loaded, and on Cloud
+  Run the SQLite files count as memory too.
 - `--timeout 3600`: the live "what the agents are doing" view is one long request.
 
 Get the address:

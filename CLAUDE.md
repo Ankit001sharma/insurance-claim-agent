@@ -12,7 +12,8 @@ Bima Bharosa, then the Insurance Ombudsman).
 
 ## Agents
 Case manager (routing, code), policy researcher, medical evidence agent, policyholder's advocate,
-insurer's counsel, judge, verifier, drafter (complaint letters), plus the code-only deadline engine
+insurer's counsel, judge, verifier, drafter (complaint letters), document reader (proposes facts from
+uploaded papers; the user accepts each one), plus the code-only deadline engine
 (backend/rules/deadlines.py).
 
 ## Non-negotiable rules

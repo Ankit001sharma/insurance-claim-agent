@@ -460,7 +460,46 @@ billed every month even when idle).
 - New packages: langgraph-checkpoint-postgres 3.3.0, psycopg-pool 3.3.4, and meteorjson (Trail of Bits' fork of
   orjson, which LangGraph's Postgres saver now uses because orjson has unfixed security holes).
   TODO: orjson 3.13.0 is still installed through langgraph-sdk and langsmith; upgrade LangGraph deliberately.
-- Next: backlog 2 (document upload + extraction), or the pending evals (owner).
+
+## 17 Dec - Backlog 2: document upload
+Done when: met for PDFs with text, with fake agents. **Not yet tried with the real model** (owner: one "Find the
+facts" on data/synthetic_docs = 1 call). Scans and photos are refused with an explanation (no text recognition).
+- New case page: add up to 6 PDFs (10 MB, 30 pages each), say what each is, "Find the facts". Each fact appears
+  under its field with the line it comes from; it enters the form only on "Use this". When papers disagree, both
+  values are offered. Typing over a value drops its link to the paper.
+- backend/ingest/uploads.py: PDF -> text per page; pages without text are reported. The file is never kept, and
+  the text only once the case is created (table `uploads` in backend/store.py; not in the agents' case text).
+- backend/agents/document_reader.py + prompts/document_reader.md: one call. The model copies words; code checks
+  the quote is in that paper and the value in the quote (whole numbers only), finds the page, widens the quote to
+  the full printed line, and reads dates, amounts and times (rules/parse.py: parse_amount, parse_time,
+  parse_hours). Hours in hospital come from the printed times through rules/stay.py.
+  Treatment and "doctor advised admission" are never taken from the insurer's letter: Facts lines count as
+  hospital records for the agents. Rejection reason and date come only from it.
+- POST /api/documents/read (PDF body) and /facts; POST /api/cases takes documents + fact_sources and checks every
+  source again; one that no longer matches its field is left out. Case page: Documents panel opens each paper,
+  Case facts show the source of each accepted fact.
+- data/synthetic_docs: 3 made-up papers (PDFs printed from source/*.html). Tests: tests/test_documents.py.
+- Checked in headless Edge at 1280px and 390px: upload, wrong file refused, accept, source drawer, create, case page.
+- The agents still reason from the case facts only; they do not read the papers themselves.
+
+## 17 Dec - Scans and photos
+Done when: met for printed text, with fake agents. Handwriting cannot be read; the page says so.
+- backend/ingest/ocr.py: RapidOCR on this machine (no model quota, nothing sent anywhere, models inside the
+  package). Finds lines on a 1280 px copy and reads them at full size; joins a table's label and value into one
+  line on tilted pages; turns sideways and upside-down pages.
+- uploads.read_file: PDF, JPG, PNG or WebP. A PDF page with almost no text and a picture is read as a scan (10
+  scanned pages a file at most). Pages carry `scanned`; the same quote, date and amount checks apply.
+- It can misread a character, so each fact from a scan shows the picture of its line beside "Use this", and the
+  drawer shows the whole page with the line outlined. Pictures stay in the browser tab; only text is stored, and
+  the case page says it was read from a picture.
+- Measured on the made-up papers: the poor scan gives the original's text line for line; a 60-row small-print bill
+  had 1 wrong row (a comma read as a dot, which parse_amount refuses). Real hospital papers will be harder.
+- In the container: no network needed, about 8 s a page on 1 CPU, peak about 680 MB, image 1.46 GB.
+  docs/DEPLOY.md now says --memory 2Gi.
+- Found in the browser check and fixed: closing the drawer on a scan blanked the page; the line pictures first
+  showed the line above. There are no automated frontend tests, so re-check these by hand after changing them.
+- data/synthetic_docs: discharge-summary-scan.pdf and hospital-bill-photo.jpg (made from the same papers).
+- Next: try the real model on the sample papers; then backlog 3 (.docx export, reminders). Evals pending.
 
 ## Log
 - 14 Dec: first full run 79.2%. Fixes: required document citations, self-correction loop, stay hours by code.

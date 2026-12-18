@@ -2,7 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback } from 'react'
 import { api } from './client'
-import type { ApprovalRow, CaseDetail, CaseSummary, Created, DeadlineRow, DraftKind, EventIn, Health, Lifecycle, LoginIn, NewCase, ProgressRow, ReplyReading, Rules, Source } from './types'
+import type { ApprovalRow, CaseDetail, CaseSummary, Created, DeadlineRow, DocumentRead, DraftKind, EventIn, FoundFacts, Health, Lifecycle, LoginIn, NewCase, ProgressRow, ReplyReading, Rules, Source, UploadedDocument } from './types'
 
 export const keys = {
   cases: ['cases'] as const,
@@ -75,6 +75,16 @@ function useInvalidateCase() {
       ]),
     [client],
   )
+}
+
+/** The text of one PDF or photo, with pictures of its scanned pages. Nothing is stored; the page keeps the text until the case is created. */
+export const readFile = (file: File) => api<DocumentRead>('/api/documents/read', { method: 'POST', body: file })
+
+/** Facts found in the papers (one model call). Proposals only: the user accepts each one. */
+export function useFindFacts() {
+  return useMutation({
+    mutationFn: (documents: UploadedDocument[]) => api<FoundFacts>('/api/documents/facts', { method: 'POST', json: { documents } }),
+  })
 }
 
 export function useCreateCase() {

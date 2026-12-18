@@ -3,15 +3,15 @@ import { findQuote } from '../lib/highlight'
 import { Highlighted } from './Highlighted'
 
 /** A passage with the quote marked, scrolled so the first marked words are in view. */
-export function SourceText({ text, quote }: { text: string; quote: string }) {
+export function SourceText({ text, quote, scroll = true }: { text: string; quote: string; scroll?: boolean }) {
   const ranges = findQuote(text, quote)
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    box.current?.querySelector('mark')?.scrollIntoView({ block: 'center' })
-  }, [text, quote])
+    if (scroll) box.current?.querySelector('mark')?.scrollIntoView({ block: 'center' })
+  }, [text, quote, scroll])
   return (
     <>
-      {ranges.length === 0 && (
+      {quote && ranges.length === 0 && (
         <p role="alert" className="mb-3 rounded-lg bg-chip-red-bg p-3 text-sm text-chip-red">
           The quoted words were not found in this text.
         </p>

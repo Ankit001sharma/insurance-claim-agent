@@ -1,4 +1,4 @@
-import type { ChangeEvent } from 'react'
+import type { ChangeEvent, ReactNode } from 'react'
 
 type Props = {
   id: string
@@ -14,12 +14,13 @@ type Props = {
   max?: string
   min?: string
   inputMode?: 'decimal' | 'numeric'
+  children?: ReactNode
 }
 
 const INPUT =
   'mt-1 block w-full rounded-lg border bg-white px-3 py-2 min-h-11 text-ink placeholder:text-muted focus:border-accent'
 
-export function Field({ id, label, value, onChange, error, hint, required, type = 'text', multiline, wide, max, min, inputMode }: Props) {
+export function Field({ id, label, value, onChange, error, hint, required, type = 'text', multiline, wide, max, min, inputMode, children }: Props) {
   const describedBy = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ') || undefined
   const common = {
     id,
@@ -48,6 +49,7 @@ export function Field({ id, label, value, onChange, error, hint, required, type 
           {error}
         </p>
       )}
+      {children}
     </div>
   )
 }

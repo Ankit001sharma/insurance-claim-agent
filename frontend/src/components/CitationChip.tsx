@@ -3,8 +3,8 @@ import { words } from '../lib/labels'
 import { useSourceDrawer } from '../lib/sourceDrawer'
 
 function label(citation: Citation): string {
-  if (citation.chunk_id) {
-    const doc = citation.document ?? citation.chunk_id.split(':')[0]
+  if (citation.chunk_id || citation.source?.startsWith('upload:')) {
+    const doc = citation.document ?? citation.chunk_id?.split(':')[0] ?? 'Your papers'
     const short = doc.length > 32 ? `${doc.slice(0, 31).trimEnd()}…` : doc
     return citation.page ? `${short}, p. ${citation.page}` : short
   }

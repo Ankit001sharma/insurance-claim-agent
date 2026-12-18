@@ -28,6 +28,34 @@ class Facts(BaseModel):
         return self
 
 
+DocumentKind = Literal["rejection_letter", "discharge_summary", "hospital_bill", "doctor_note", "other"]
+
+
+class DocumentPage(BaseModel):
+    page: int = Field(ge=1)
+    text: str = Field(max_length=100_000)
+    scanned: bool = Field(False, description="Read from a picture by text recognition, so it may have mistakes")
+
+
+class UploadedDocument(BaseModel):
+    """The text of a paper the user uploaded. The file itself is not kept."""
+    name: str = Field(min_length=1, max_length=200)
+    kind: DocumentKind
+    pages: list[DocumentPage] = Field(min_length=1, max_length=30)
+
+
+class FactCitation(BaseModel):
+    source: str = Field(description='"upload:1" is the first document in the list')
+    document: str
+    page: int
+    quote: str = Field(max_length=10_000, description="Full lines of the page")
+    value: str = Field(max_length=10_000, description="The words in the quote that state the fact")
+
+
+class DocumentsIn(BaseModel):
+    documents: list[UploadedDocument] = Field(min_length=1, max_length=10)
+
+
 class NewCase(BaseModel):
     """What the policyholder tells us. Dates are ISO (YYYY-MM-DD)."""
     model_config = ConfigDict(extra="forbid", json_schema_extra={"examples": [{
@@ -48,6 +76,10 @@ class NewCase(BaseModel):
     facts: Facts
     insurer_argument: str = ""
     complainant_argument: str = Field(min_length=1)
+    documents: list[UploadedDocument] = Field([], max_length=10, description="Papers the facts were taken from")
+    fact_sources: dict[str, list[FactCitation]] = Field({}, description=(
+        "Field -> where its value is in the documents, for facts the user accepted. Checked again by code; one "
+        "that no longer matches its field is left out."))
 
     @model_validator(mode="after")
     def _rejected_after_admission(self):
@@ -81,6 +113,31 @@ class RevisionIn(BaseModel):
 
 
 # ---------- responses ----------
+class Scan(BaseModel):
+    """The picture of a scanned page, for the user to compare with the text. Never stored."""
+    page: int
+    image: str = Field(description="A data: URL")
+    boxes: list[list[float]] = Field(description="One per line of the page's text: left, top, right, bottom (0 to 1)")
+
+
+class DocumentRead(BaseModel):
+    pages: list[DocumentPage]
+    unreadable_pages: list[int] = Field([], description="Pages on which no text could be read")
+    scans: list[Scan] = []
+
+
+class FoundFact(BaseModel):
+    """A proposal. Nothing is used until the user accepts it."""
+    field: str
+    value: str = Field(description="As the form holds it: ISO dates, plain numbers, yes")
+    citations: list[FactCitation]
+
+
+class FoundFacts(BaseModel):
+    facts: list[FoundFact] = Field(description="A field appears more than once when the papers disagree")
+    dropped: int = Field(0, description="Proposals left out because code could not confirm them")
+
+
 class Created(BaseModel):
     id: str
     job_status: JobStatus
@@ -379,6 +436,8 @@ class CaseDetail(BaseModel):
     trace_url: str | None = Field(None, description="The assessment's trace in Langfuse, when tracing is on")
     assessment: Assessment | None = Field(None, description="The team's full answer")
     lifecycle: Lifecycle | None = Field(None, description="Present once the assessment is done")
+    documents: list[UploadedDocument] = []
+    fact_sources: dict[str, list[FactCitation]] = {}
 
 
 class ProgressRow(BaseModel):

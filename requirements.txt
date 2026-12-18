@@ -5,6 +5,10 @@
 python-dotenv==1.2.4
 litellm==1.113.0
 pypdf==7.3.1
+rapidocr==3.10.1                     # reads scans and photos on this machine (models are inside the package)
+onnxruntime==1.32.0                  # runs its models
+pypdfium2==5.15.2                    # PDF page -> picture
+pillow==13.0.0
 pytest==9.2.0
 
 # Planned (weeks 3-10): multi-agent graph, API, database, tracing

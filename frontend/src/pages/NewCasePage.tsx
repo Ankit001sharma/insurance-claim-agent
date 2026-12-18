@@ -1,12 +1,17 @@
-import { useState, type FormEvent } from 'react'
+import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { useCreateCase, useHealth } from '../api/queries'
+import { readFile, useCreateCase, useFindFacts, useHealth } from '../api/queries'
+import type { FoundFact } from '../api/types'
 import { DoctorAdvisedField } from '../components/DoctorAdvisedField'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { Field } from '../components/Field'
 import { FormSection } from '../components/FormSection'
+import { FoundFacts } from '../components/FoundFacts'
+import { PaperUpload } from '../components/PaperUpload'
+import { SourceDrawerProvider } from '../components/SourceDrawerProvider'
 import { Spinner } from '../components/Spinner'
 import { checkForm, EMPTY_FORM, localToday, toNewCase, type CaseForm, type FormErrors } from '../lib/caseForm'
+import { factsFor, guessKind, MAX_PAPERS, toDocuments, toScans, type FactSources, type Paper } from '../lib/papers'
 import { usePageTitle } from '../lib/usePageTitle'
 
 export function NewCasePage() {
@@ -16,13 +21,53 @@ export function NewCasePage() {
   const create = useCreateCase()
   const [form, setForm] = useState<CaseForm>(EMPTY_FORM)
   const [errors, setErrors] = useState<FormErrors>({})
+  const [papers, setPapers] = useState<Paper[]>([])
+  const [facts, setFacts] = useState<FoundFact[] | null>(null)
+  const [sources, setSources] = useState<FactSources>({})
+  const find = useFindFacts()
+  const documents = useMemo(() => toDocuments(papers), [papers])
+  const scans = useMemo(() => toScans(papers), [papers])
   const today = health.data?.today ?? localToday()
 
-  const set = (field: keyof CaseForm) => (value: string) => {
+  // Typing over a value that came from a paper drops the link to that paper.
+  const put = (field: keyof CaseForm, value: string, source?: FactSources[keyof CaseForm]) => {
     setForm((f) => ({ ...f, [field]: value }))
+    setSources((s) => ({ ...s, [field]: source }))
     if (errors[field]) setErrors((e) => ({ ...e, [field]: undefined }))
   }
-  const field = (name: keyof CaseForm) => ({ id: name, value: form[name], onChange: set(name), error: errors[name] })
+  const found = (name: keyof CaseForm, label: string) => (
+    <FoundFacts label={label} facts={factsFor(facts ?? [], name)} used={sources[name]} onUse={(f) => put(name, f.value, f.citations)} />
+  )
+  const field = (name: keyof CaseForm) => ({
+    id: name,
+    value: form[name],
+    onChange: (value: string) => put(name, value),
+    error: errors[name],
+    children: found(name, name.replaceAll('_', ' ')),
+  })
+
+  /** Citations number the papers, so any change to them makes the found facts out of date. */
+  function changePapers(change: (p: Paper[]) => Paper[]) {
+    setPapers(change)
+    setFacts(null)
+    setSources({})
+    find.reset()
+  }
+
+  function addPapers(files: File[]) {
+    const added = files.slice(0, MAX_PAPERS - papers.length).map((file, i) => ({ file, key: `${Date.now()}-${i}` }))
+    changePapers((all) => [
+      ...all,
+      ...added.map(({ file, key }): Paper => ({ key, name: file.name, kind: guessKind(file.name), pages: [], unreadable: [], scans: [], state: 'reading' })),
+    ])
+    for (const { file, key } of added) {
+      const done = (result: Partial<Paper>) => setPapers((all) => all.map((p) => (p.key === key ? { ...p, ...result } : p)))
+      readFile(file).then(
+        (r) => done({ state: 'read', pages: r.pages, unreadable: r.unreadable_pages ?? [], scans: r.scans ?? [] }),
+        (error: unknown) => done({ state: 'failed', error }),
+      )
+    }
+  }
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -32,10 +77,16 @@ export function NewCasePage() {
       document.getElementById(Object.keys(found)[0])?.focus()
       return
     }
-    create.mutate(toNewCase(form), { onSuccess: (created) => navigate(`/cases/${created.id}`) })
+    const unnamed = papers.find((p) => p.state === 'read' && !p.kind)
+    if (unnamed) {
+      document.getElementById(`kind-${unnamed.key}`)?.focus()     // it would not be saved with the case
+      return
+    }
+    create.mutate(toNewCase(form, documents, sources), { onSuccess: (created) => navigate(`/cases/${created.id}`) })
   }
 
   return (
+    <SourceDrawerProvider caseText="" documents={documents} scans={scans}>
     <section aria-labelledby="new-case-title">
       <nav aria-label="Breadcrumb" className="mb-2 text-sm text-muted">
         <Link to="/cases" className="hover:underline">Cases</Link> / New case
@@ -47,6 +98,17 @@ export function NewCasePage() {
       </p>
 
       <form onSubmit={submit} noValidate className="mt-6 flex flex-col gap-6">
+        <PaperUpload
+          papers={papers}
+          onAdd={addPapers}
+          onChange={(key, kind) => changePapers((all) => all.map((p) => (p.key === key ? { ...p, kind } : p)))}
+          onRemove={(key) => changePapers((all) => all.filter((p) => p.key !== key))}
+          onFind={() => find.mutate(documents, { onSuccess: (r) => { setFacts(r.facts); setSources({}) } })}
+          finding={find.isPending}
+          error={find.error}
+          found={facts && new Set(facts.map((f) => f.field)).size}
+        />
+
         <FormSection title="Insurer and rejection">
           <Field {...field('insurer')} label="Insurer" required />
           <Field
@@ -81,8 +143,9 @@ export function NewCasePage() {
           <div className="md:col-span-2">
             <DoctorAdvisedField
               value={form.doctor_advised_admission}
-              onChange={(value) => setForm((f) => ({ ...f, doctor_advised_admission: value }))}
+              onChange={(value) => put('doctor_advised_admission', value)}
             />
+            {found('doctor_advised_admission', 'whether a doctor advised admission')}
           </div>
         </FormSection>
 
@@ -103,7 +166,7 @@ export function NewCasePage() {
         <div className="flex flex-wrap gap-3">
           <button
             type="submit"
-            disabled={create.isPending}
+            disabled={create.isPending || find.isPending || papers.some((p) => p.state === 'reading')}
             className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-accent px-5 font-semibold text-white hover:bg-chip-blue disabled:opacity-60"
           >
             {create.isPending && <Spinner label="Creating case" />}
@@ -115,5 +178,6 @@ export function NewCasePage() {
         </div>
       </form>
     </section>
+    </SourceDrawerProvider>
   )
 }

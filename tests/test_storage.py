@@ -98,6 +98,16 @@ def test_store_keeps_cases_jobs_and_progress(storage):
     assert store.get_progress(first) == [] and len(store.get_progress(second)) == 1
 
 
+def test_papers_are_kept_with_their_case(storage):
+    papers = [{"name": "bill ₹.pdf", "kind": "hospital_bill", "pages": [{"page": 1, "text": "Grand Total\n49,000.00"}]}]
+    sources = {"amount_claimed_inr": [{"source": "upload:1", "page": 1, "quote": "49,000.00"}]}
+    with_papers = store.create_case("With", CASE, None, papers, sources)
+    typed_in = store.create_case("Without", CASE)
+    _stop()
+    assert store.get_uploads(with_papers) == {"documents": papers, "fact_sources": sources}
+    assert store.get_uploads(typed_in) == {"documents": [], "fact_sources": {}}
+
+
 def test_cases_created_at_the_same_moment_get_different_ids(storage):
     with ThreadPoolExecutor(8) as pool:
         ids = list(pool.map(lambda i: store.create_case(f"Case {i}", CASE), range(20)))

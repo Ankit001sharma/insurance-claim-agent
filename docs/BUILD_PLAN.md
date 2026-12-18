@@ -581,8 +581,9 @@ on restart, so cases on the deployed demo are temporary until the Postgres step 
 ## After Day 25 (backlog, in priority order)
 1. ~~Postgres for the store and LangGraph checkpoints (Cloud SQL; `langgraph-checkpoint-postgres`),
    so deployed cases survive restarts.~~ Code done 17 Dec; creating the database is docs/DEPLOY.md step 7.
-2. Document upload + extraction agent (rejection letter, discharge summary, bills → case facts,
-   each fact with a quote and page from the uploaded file; the user confirms every fact).
+2. ~~Document upload + extraction agent (rejection letter, discharge summary, bills → case facts,
+   each fact with a quote and page from the uploaded file; the user confirms every fact).~~ Done 17 Dec,
+   with scans and photos (printed text; not handwriting).
 3. Export drafts to .docx; email reminders before deadlines.
 4. Stronger model for the judge (compare on dev and held-out; decide with the cost per case).
 5. More held-out insurer-win judgments; clean the dev inputs that leak the answer (review B10).

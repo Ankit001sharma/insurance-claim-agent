@@ -6,6 +6,7 @@ from fastapi import APIRouter, Header, HTTPException, Query
 from fastapi.responses import StreamingResponse
 
 from backend import store
+from backend.agents.document_reader import check_sources
 from backend.api import jobs, views
 from backend.api.schemas import (CaseDetail, CaseSummary, Created, Draft, DraftKind, EventIn, Lifecycle, NewCase,
                                  ProgressRow, ReplyIn, ReplyReading, RevisionIn)
@@ -44,9 +45,12 @@ def create_case(body: NewCase) -> dict:
     """Store the case and start the assessment in the background (watch it on /stream)."""
     if body.rejection_date and body.rejection_date > today():
         raise HTTPException(422, "rejection_date cannot be in the future.")
-    data = body.model_dump(mode="json", exclude={"title", "rejection_date"})
+    data = body.model_dump(mode="json", exclude={"title", "rejection_date", "documents", "fact_sources"})
     title = body.title or f"{body.insurer}: {body.facts.diagnosis}"
-    case_id = store.create_case(title, data, body.rejection_date and body.rejection_date.isoformat())
+    rejected_on = body.rejection_date and body.rejection_date.isoformat()
+    papers = body.model_dump(mode="json", include={"documents", "fact_sources"})
+    sources = check_sources(data, rejected_on, papers["documents"], papers["fact_sources"])
+    case_id = store.create_case(title, data, rejected_on, papers["documents"], sources)
     jobs.submit_assessment(case_id)
     return {"id": case_id, "job_status": store.get_case(case_id)["job_status"]}
 

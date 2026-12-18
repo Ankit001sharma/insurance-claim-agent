@@ -92,6 +92,11 @@ cd frontend
 npm install          # once
 npm run dev          # open http://localhost:5173
 ```
+To try document upload, use the made-up papers in `data/synthetic_docs/` on the New case page. PDFs,
+scans and clear photos work; handwriting does not. Scans are read on this machine (`backend/ingest/ocr.py`), not
+by a model. With real agents, "Find the facts" is one model call, and the papers'
+text goes to the model provider: never upload real medical records on the free tier.
+
 After changing the API, regenerate the frontend's types with `npm run api:types` (API running).
 
 ## Deploy
