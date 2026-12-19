@@ -499,7 +499,22 @@ Done when: met for printed text, with fake agents. Handwriting cannot be read; t
 - Found in the browser check and fixed: closing the drawer on a scan blanked the page; the line pictures first
   showed the line above. There are no automated frontend tests, so re-check these by hand after changing them.
 - data/synthetic_docs: discharge-summary-scan.pdf and hospital-bill-photo.jpg (made from the same papers).
-- Next: try the real model on the sample papers; then backlog 3 (.docx export, reminders). Evals pending.
+- First real run (18 Dec, owner, scripts/try_documents.py, Flash-Lite, 1 call, $0.0032) on the letter, the scanned
+  summary and the photographed bill: all 12 expected facts, 0 dropped by the checks, dates/hours/amounts right,
+  both amounts offered, the insurer's argument found, treatment joined across two printed lines. Diagnosis: only
+  the final one (as the prompt asks). Fixed after it: one printed line giving several treatments was shown once
+  per treatment.
+- LiteLLM warns that temperature will stop working for Gemini 3+ models; llm.chat still sets it (watch for it).
+
+## 18 Dec - Backlog 3a: Word export
+Done when: met. "Download for Word (.docx)" on the draft page, only once the letter is approved.
+- Made in the browser (frontend/src/lib/wordLetter.ts, npm docx 9.16.2 pinned, loaded only when pressed), so the
+  blanks the user fills in still never leave the tab. A4, Times New Roman 12, the letter's blocks as paragraphs,
+  subject in bold; blanks still empty are bold and highlighted yellow, and listed under the button.
+- Checked in headless Edge: disabled before approval; after approving and filling 2 of 7 blanks the file has A4
+  pages, both values, and the 5 others highlighted. Word is not installed on this PC, so the file was checked as
+  XML, not opened in Word: owner to open one.
+- Next: email reminders before deadlines (backlog 3b). Evals pending.
 
 ## Log
 - 14 Dec: first full run 79.2%. Fixes: required document citations, self-correction loop, stay hours by code.

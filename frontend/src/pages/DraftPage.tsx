@@ -84,7 +84,7 @@ export function DraftPage() {
             )}
           </div>
           <div className="flex flex-col gap-4">
-            <DraftReviewActions caseId={id} draft={draft} letter={letter} canAct={Boolean(life?.waiting)} />
+            <DraftReviewActions caseId={id} draft={draft} letter={letter} values={values} canAct={Boolean(life?.waiting)} />
             <BlankFields
               blanks={draft.placeholders_left ?? []}
               values={values}

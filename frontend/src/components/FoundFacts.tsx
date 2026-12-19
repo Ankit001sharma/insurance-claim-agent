@@ -18,6 +18,15 @@ function Compare({ citation: c, documents, scans }: { citation: FactCitation } &
   return page && scan ? <ScanLine text={page.text} scan={scan} quote={c.quote} /> : null
 }
 
+/** Several treatments can come from one printed line: show that line once. */
+function onePerLine(citations: FactCitation[]): FactCitation[] {
+  const seen = new Set<string>()
+  return citations.filter((c) => {
+    const key = `${c.source}|${c.page}|${c.quote}`
+    return !seen.has(key) && Boolean(seen.add(key))
+  })
+}
+
 type Props = { label: string; facts: FoundFact[]; used?: FactCitation[]; onUse: (fact: FoundFact) => void }
 
 /** Under a form field: what the papers say, the words it comes from, and a button to accept it. */
@@ -44,7 +53,7 @@ export function FoundFacts({ label, facts, used, onUse }: Props) {
                 </button>
               )}
             </div>
-            {fact.citations.map((c) => (
+            {onePerLine(fact.citations).map((c) => (
               <div key={`${c.source}-${c.page}-${c.quote}`} className="mt-1">
                 <q className="break-words text-muted">{c.quote}</q> <CitationChip citation={c} />
                 <Compare citation={c} documents={documents} scans={scans} />

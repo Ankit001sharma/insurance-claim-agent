@@ -31,8 +31,8 @@ export function CaseFacts({ item }: { item: CaseDetail }) {
             <dt className="text-xs text-muted">{label}</dt>
             <dd className="break-words">
               {value}
-              {item.fact_sources?.[field]?.map((c) => (
-                <span key={`${c.source}-${c.page}-${c.value}`} className="mt-1 block"><CitationChip citation={c} /></span>
+              {item.fact_sources?.[field]?.filter((c, i, all) => all.findIndex((o) => o.source === c.source && o.page === c.page && o.quote === c.quote) === i).map((c) => (
+                <span key={`${c.source}-${c.page}-${c.quote}`} className="mt-1 block"><CitationChip citation={c} /></span>
               ))}
             </dd>
           </div>

@@ -584,7 +584,7 @@ on restart, so cases on the deployed demo are temporary until the Postgres step 
 2. ~~Document upload + extraction agent (rejection letter, discharge summary, bills → case facts,
    each fact with a quote and page from the uploaded file; the user confirms every fact).~~ Done 17 Dec,
    with scans and photos (printed text; not handwriting).
-3. Export drafts to .docx; email reminders before deadlines.
+3. ~~Export drafts to .docx~~ (done 18 Dec); email reminders before deadlines.
 4. Stronger model for the judge (compare on dev and held-out; decide with the cost per case).
 5. More held-out insurer-win judgments; clean the dev inputs that leak the answer (review B10).
 6. B2B vs B2C decision (week 6), then multi-user accounts.
