@@ -31,6 +31,9 @@ def compare(path_a: Path, path_b: Path) -> dict:
     ra = {r["case"]: r for r in a["results"]}
     rb = {r["case"]: r for r in b["results"]}
     common = [c for c in ra if c in rb]
+    # A judge re-run reads the research of the team run it names; a team run reads its own.
+    is_judge = "judge_inputs_from" in a or "judge_inputs_from" in b
+    source_a, source_b = (r.get("judge_inputs_from") or Path(p).name for r, p in ((a, path_a), (b, path_b)))
     expected = {c["id"]: c for c in load_cases(scored_only=True, which=a.get("set", "dev"))}
 
     def rescore(results: dict) -> dict:
@@ -54,7 +57,7 @@ def compare(path_a: Path, path_b: Path) -> dict:
     return {"a": {"system": a["system"], "report": str(path_a), "summary": rescore(ra)},
             "b": {"system": b["system"], "report": str(path_b), "summary": rescore(rb)},
             "compared_cases": len(common), "rows": rows,
-            "same_inputs": a.get("judge_inputs_from") == b.get("judge_inputs_from")}
+            "same_inputs": not is_judge or source_a == source_b}
 
 
 def print_comparison(result: dict) -> None:

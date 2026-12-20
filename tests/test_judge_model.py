@@ -144,3 +144,8 @@ def test_compare_warns_when_judges_read_different_inputs(tmp_path, capsys):
     assert "WARNING" not in capsys.readouterr().out
     compare.print_comparison(compare.compare(*paths))
     assert "WARNING" in capsys.readouterr().out
+    team_run = tmp_path / "team.json"            # the team run a judge's inputs came from: the same inputs
+    team_run.write_text(json.dumps({"system": "team", "set": "dev", "results": []}), encoding="utf-8")
+    paths[0].write_text(json.dumps({"system": "judge-m", "set": "dev", "judge_inputs_from": "team.json",
+                                    "results": []}), encoding="utf-8")
+    assert compare.compare(team_run, paths[0])["same_inputs"]

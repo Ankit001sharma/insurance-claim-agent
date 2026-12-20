@@ -587,5 +587,6 @@ on restart, so cases on the deployed demo are temporary until the Postgres step 
 3. ~~Export drafts to .docx~~ (done 18 Dec); ~~email reminders before deadlines~~ (code done 19 Dec;
    turning it on is docs/DEPLOY.md step 8).
 4. Stronger model for the judge (compare on dev and held-out; decide with the cost per case).
+   Tooling and free baseline done 20 Dec; trying a stronger model needs a paid key (PROGRESS.md).
 5. More held-out insurer-win judgments; clean the dev inputs that leak the answer (review B10).
 6. B2B vs B2C decision (week 6), then multi-user accounts.

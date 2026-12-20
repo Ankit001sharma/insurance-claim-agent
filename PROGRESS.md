@@ -544,7 +544,21 @@ Done when: met in code and tests; not yet sent through real Gmail (owner: DEPLOY
   reminders.
 - Older bug found in the review, fixed: a case closed by the user ("I accept the outcome") still showed its
   open deadlines on the Deadlines page and as its next deadline. Closed cases now have none.
-- Next: stronger model for the judge (backlog 4). Evals pending.
+
+## 20 Dec - Backlog 4: stronger model for the judge (in progress)
+Done when: a stronger judge is compared with the current one on dev and held-out, and kept or dropped on its
+score and cost per case. Met so far: tooling and the free dev baseline.
+- The judge now uses MODEL_STRONG; every other agent MODEL_FAST. Before, no agent used MODEL_STRONG, so
+  changing it did nothing. Both are Flash-Lite in .env, so the app behaves as before.
+- evals.run_eval --system judge --from <team report> re-runs only the judge and verifier on the research and
+  debate saved by that team run (team.rejudge), so judges are compared on the same inputs. Difference from a full
+  run: only the passages the team cited are reloaded, not everything the researcher's searches returned.
+  --judge-model sets the judge for one run; use --no-fallbacks so no other model stands in.
+- Dev baseline, Flash-Lite judge on the 17 Dec team run's inputs: 83.3% decisions (20/24; contest 8/10, accept
+  12/14), grounds recall 0.69, precision 0.60, rules recall 0.58, partial 0/4, $0.198, 0 errors.
+  The 17 Dec run itself scored 79.2%. Same model and same research, yet one decision changed (HNR-018), so a
+  one-case difference between judges is noise. Wrong both times: HNR-014, 016, 019, 020.
+- A stronger judge needs a paid key: free Flash allows about 20 calls a day and Pro none.
 
 ## Log
 - 14 Dec: first full run 79.2%. Fixes: required document citations, self-correction loop, stay hours by code.
