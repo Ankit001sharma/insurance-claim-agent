@@ -113,7 +113,7 @@ gcloud run deploy claim-fighter --image "${IMAGE}:v1" --region $REGION `
 
 Why these flags:
 - `--allow-unauthenticated`: browsers can reach the page; the app's own password protects every
-  `/api` route (only `/api/health` and the sign-in are open).
+  `/api` route (only `/api/health`, the sign-in and the reminder run, which checks its own token, are open).
 - `--max-instances 1`: one copy of the app. Assessments run one at a time, the free-tier model rate
   limits are per key, and SQLite has a single writer. Keep it at 1 with Postgres too: a copy that
   starts marks every unfinished assessment as failed.
@@ -203,7 +203,64 @@ Back to temporary storage: `gcloud run services update claim-fighter --region $R
 in it**: `gcloud sql instances patch claims --no-deletion-protection`, then
 `gcloud sql instances delete claims`.
 
-## 8. Later
+## 8. Email reminders before deadlines (optional, free)
+
+Once a day Cloud Scheduler asks the app to check every open case. You get one email when your own
+deadline (the last day to go to the Ombudsman) is 30, 7 and 1 day away, and one when any deadline
+passes. Each reminder is sent once. The email gives the case number, insurer, deadline and date, with a
+link: no medical details. **Use it with Postgres (step 7):** with temporary storage the cases
+themselves are lost when the app stops.
+
+**Gmail app password.** Sending uses a Gmail account's SMTP server. A separate Gmail account just for
+sending is safer than your own: an app password can read and send all of that account's mail.
+In that account turn on 2-Step Verification, then create an app password at
+https://myaccount.google.com/apppasswords (16 letters).
+
+Secrets (`New-AppSecret` is the helper from step 3):
+
+```powershell
+New-AppSecret smtp-password (Read-Host "Gmail app password")
+New-AppSecret reminder-token (python -c "import secrets; print(secrets.token_hex(32))")
+foreach ($s in "smtp-password", "reminder-token") {
+  gcloud secrets add-iam-policy-binding $s --member "serviceAccount:$RUN_SA" --role roles/secretmanager.secretAccessor
+}
+$URL = gcloud run services describe claim-fighter --region $REGION --format "value(status.url)"
+gcloud run services update claim-fighter --region $REGION `
+  --update-env-vars "SMTP_USER=sender@gmail.com,REMINDER_TO=you@example.com,APP_URL=$URL" `
+  --update-secrets "SMTP_PASSWORD=smtp-password:latest,REMINDER_TOKEN=reminder-token:latest"
+```
+
+(Several recipients are separated by commas, which gcloud also uses between settings; tell it to
+split on `|` instead: `--update-env-vars "^|^SMTP_USER=sender@gmail.com|REMINDER_TO=a@example.com,b@example.com|APP_URL=$URL"`.)
+Optional: `REMINDER_DAYS` (default `30,7,1`), `SMTP_HOST`/`SMTP_PORT` for another mail server,
+`MAIL_FROM`.
+
+**Check:** Settings > Email reminders shows no problems; press "Send a test email" and look in the
+inbox (and spam).
+
+The daily job, at 9 am India time:
+
+```powershell
+gcloud services enable cloudscheduler.googleapis.com
+$TOKEN = gcloud secrets versions access latest --secret reminder-token
+gcloud scheduler jobs create http claim-reminders --location $REGION `
+  --schedule "0 9 * * *" --time-zone "Asia/Kolkata" `
+  --uri "$URL/api/reminders/run" --http-method POST `
+  --headers "X-Reminder-Token=$TOKEN" --attempt-deadline 120s --max-retry-attempts 2
+Remove-Variable TOKEN
+gcloud scheduler jobs run claim-reminders --location $REGION     # try it now
+```
+
+The job keeps a copy of the token; anyone who can read the project's scheduler jobs can see it. If
+it leaks, add a new version of `reminder-token`, redeploy, and update the job's header.
+A retry never sends the same reminder twice. The run answers 503 if email is not set up and 502 if
+Gmail refused (the reminders are then tried again the next day); see Logs below, or the job's
+"Last run" in the Cloud Scheduler page. Pause: `gcloud scheduler jobs pause claim-reminders --location $REGION`.
+
+On your computer: put the same `SMTP_*`, `REMINDER_TO` and `APP_URL` in `.env`, then
+`python -m scripts.reminders --dry-run` (shows what is due, sends nothing), `--test`, or no option to send.
+
+## 9. Later
 
 A new version or a restart marks an assessment that is still running as failed; press Retry on it.
 

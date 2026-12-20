@@ -1,6 +1,7 @@
 """Sign-in for the web app: one shared password (APP_PASSWORD) and a signed session cookie.
 
-Every /api route answers only a signed-in browser, except /api/health, /api/login and /api/logout.
+Every /api route answers only a signed-in browser, except /api/health, /api/login and /api/logout, and
+/api/reminders/run, which checks its own token (Cloud Scheduler has no cookie).
 The cookie holds an expiry time and an HMAC-SHA256 signature made with SESSION_SECRET, so no session
 store is needed. Changing SESSION_SECRET or APP_PASSWORD signs everyone out.
 With no APP_PASSWORD the app refuses to start unless ALLOW_NO_PASSWORD=1 (local development only).
@@ -15,7 +16,7 @@ from backend.core.config import flag
 
 COOKIE = "cf_session"
 MAX_AGE_SECONDS = 7 * 24 * 3600
-OPEN_PATHS = {"/api/health", "/api/login", "/api/logout"}
+OPEN_PATHS = {"/api/health", "/api/login", "/api/logout", "/api/reminders/run"}
 MIN_SECRET_LENGTH = 32
 
 

@@ -7,6 +7,7 @@ with no password the app refuses to start unless ALLOW_NO_PASSWORD=1 (local deve
 AGENTS_FAKE=1 uses fake agents (no model calls). ALLOW_SIMULATED_TODAY=1 lets a request set the date
 with the X-Simulated-Today header (demos and tests); otherwise the header is ignored.
 POSTGRES_URL keeps cases in Postgres instead of SQLite files in data/app/ (backend/core/db.py).
+SMTP_* and REMINDER_* settings turn on email reminders before deadlines (backend/notify/).
 """
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -19,7 +20,7 @@ from starlette.requests import Request
 
 from backend import store
 from backend.api import auth
-from backend.api.routes import cases, documents, overview, signin
+from backend.api.routes import cases, documents, overview, reminders, signin
 from backend.core import db
 from backend.core.clock import use_today
 from backend.core.config import flag
@@ -103,5 +104,6 @@ app.include_router(signin.router)
 app.include_router(cases.router)
 app.include_router(documents.router)
 app.include_router(overview.router)
+app.include_router(reminders.router)
 if (FRONTEND_DIST / "index.html").is_file():
     serve_frontend(app, FRONTEND_DIST)

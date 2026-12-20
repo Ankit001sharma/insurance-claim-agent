@@ -1,19 +1,11 @@
-import type { ReactNode } from 'react'
 import { goToSignIn } from '../api/client'
 import { useHealth, useSignOut } from '../api/queries'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { Loading } from '../components/Loading'
+import { SettingsRow } from '../components/SettingsRow'
+import { ReminderSettings } from '../components/ReminderSettings'
 import { showDate } from '../lib/labels'
 import { usePageTitle } from '../lib/usePageTitle'
-
-function Row({ term, children }: { term: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-0.5 border-t border-line py-3 first:border-t-0 sm:flex-row sm:gap-4">
-      <dt className="text-sm text-muted sm:w-48 sm:shrink-0">{term}</dt>
-      <dd className="min-w-0 break-words">{children}</dd>
-    </div>
-  )
-}
 
 /** Read-only: how this server is set up (from /api/health). Settings are changed in .env or on Cloud Run. */
 export function SettingsPage() {
@@ -42,34 +34,35 @@ export function SettingsPage() {
             </div>
           )}
           <dl className="rounded-card border border-line bg-white px-4 md:px-6">
-            <Row term="Agents">
+            <SettingsRow term="Agents">
               {h.fake_agents ? 'Fake agents: canned answers, no model calls (for trying the app)' : 'Real agents'}
-            </Row>
-            <Row term="Model for arguing and judging">
+            </SettingsRow>
+            <SettingsRow term="Model for the judge (decides)">
               <span className="font-mono text-sm">{h.model_strong}</span>
               {h.fake_agents && <span className="text-sm text-muted"> (not used while agents are fake)</span>}
-            </Row>
-            <Row term="Model for extracting facts">
+            </SettingsRow>
+            <SettingsRow term="Model for the other agents">
               <span className="font-mono text-sm">{h.model_fast}</span>
               {h.fake_agents && <span className="text-sm text-muted"> (not used while agents are fake)</span>}
-            </Row>
-            <Row term="Today, as the app sees it">{showDate(h.today)}</Row>
-            <Row term="Simulated date">
+            </SettingsRow>
+            <SettingsRow term="Today, as the app sees it">{showDate(h.today)}</SettingsRow>
+            <SettingsRow term="Simulated date">
               {h.simulated_today_allowed
                 ? 'Allowed: a request may set the date with the X-Simulated-Today header (demos and tests).'
                 : 'Off: the app uses the real date.'}
-            </Row>
-            <Row term="Storage">
+            </SettingsRow>
+            <SettingsRow term="Storage">
               {h.storage_temporary
                 ? 'Temporary (lost when the server restarts)'
                 : h.storage === 'postgres'
                   ? 'Saved in a Postgres database (kept when the server restarts)'
                   : 'Saved on this computer, in data/app/'}
-            </Row>
-            <Row term="Sign-in">
+            </SettingsRow>
+            <SettingsRow term="Sign-in">
               {h.password_required ? 'Password protected' : 'No password (local development only)'}
-            </Row>
+            </SettingsRow>
           </dl>
+          <ReminderSettings />
           {h.password_required && (
             <div>
               <button

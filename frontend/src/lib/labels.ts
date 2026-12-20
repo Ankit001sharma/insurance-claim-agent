@@ -86,6 +86,13 @@ export function words(id: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
+/** Which reminder it was: '30d' -> '30 days before', 'overdue' -> 'when it passed'. */
+export function reminderLabel(kind: string): string {
+  if (kind === 'overdue') return 'when it passed'
+  const days = Number.parseInt(kind, 10)
+  return Number.isNaN(days) ? kind : `${days} day${days === 1 ? '' : 's'} before`
+}
+
 /** Events a user records (ids from backend/rules/deadlines.py EVENT_KINDS). */
 export const EVENT_LABELS: Record<string, string> = {
   rejection_received: 'Rejection letter received',

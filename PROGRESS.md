@@ -516,6 +516,36 @@ Done when: met. "Download for Word (.docx)" on the draft page, only once the let
   XML, not opened in Word: owner to open one.
 - Next: email reminders before deadlines (backlog 3b). Evals pending.
 
+## 19 Dec - Backlog 3b: email reminders before deadlines
+Done when: met in code and tests; not yet sent through real Gmail (owner: DEPLOY.md step 8, or .env + --test).
+- Which reminders are due is code only (backend/rules/reminders.py): your own deadline (the Ombudsman's
+  one-year limit) at 30, 7 and 1 days (REMINDER_DAYS) and when it passes; the insurer's and the Ombudsman's
+  only when they pass, with a line on what that means. A missed day sends only the nearest threshold.
+  Closed cases get none.
+- Each reminder is sent once: store table `reminders` keyed (case, deadline, due date, kind), claimed before
+  sending and released if the email fails, so a scheduler retry or two runs at once cannot double-send and a
+  Gmail failure is retried next day. A deadline whose date moves is reminded again.
+- One email a run (backend/notify/): plain text through SMTP (Gmail app password by default), case number,
+  insurer, deadline, date and a link only, no medical details. The password never appears in errors.
+- Started by Cloud Scheduler: POST /api/reminders/run with header X-Reminder-Token (= REMINDER_TOKEN, 32+
+  characters); it needs no sign-in. Settings page: setup, problems, what the next check would send, last sent,
+  "Send a test email". CLI: python -m scripts.reminders [--dry-run] [--today D] [--test].
+- Checked: 21 new tests with a fake SMTP server (plus the claim test on Postgres when TEST_POSTGRES_URL is set);
+  in headless Edge at 1280 and 390 px with a fake outbox: the right emails, no repeat, test email, links, no
+  page errors, no sideways scroll.
+- Review the same day, fixed: an unexpected send error (e.g. a non-ASCII password) left reminders recorded as
+  sent, so they never went out; a run on a simulated date (CLI --today, SIMULATED_TODAY) recorded future
+  reminders as sent for real (now refused unless ALLOW_SIMULATED_TODAY; --today needs --dry-run); "0 days
+  left" on the last day (now "due today"); a bad REMINDER_DAYS blanked the Settings section (now listed with
+  the other problems, as is an APP_URL that is not http(s)); the insurer as typed could add lines to the email
+  (now one line, 80 characters); the test email can be sent once every 30 seconds (Gmail locks accounts after
+  many failed logins); failed runs are logged. Less code: one settings row component, deadline names stored
+  with each sent reminder instead of copied into the frontend, one list of deadlines for the page and the
+  reminders.
+- Older bug found in the review, fixed: a case closed by the user ("I accept the outcome") still showed its
+  open deadlines on the Deadlines page and as its next deadline. Closed cases now have none.
+- Next: stronger model for the judge (backlog 4). Evals pending.
+
 ## Log
 - 14 Dec: first full run 79.2%. Fixes: required document citations, self-correction loop, stay hours by code.
 - 11 Dec: repo created (github.com/Ankit001sharma/insurance-claim-agent). Source files renamed. Day 6 done.

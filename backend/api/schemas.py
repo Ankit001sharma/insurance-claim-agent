@@ -512,3 +512,43 @@ class LoginIn(BaseModel):
 
 for _model in (DraftParagraph, ReplyReason, Draft, ReplyReading, Lifecycle):
     _model.model_rebuild()
+
+
+# ---------- deadline reminders by email ----------
+class Reminder(NextDeadline):
+    case_id: str
+    insurer: str = ""
+    kind: str = Field(description="'30d', '7d', '1d' (the threshold reached) or 'overdue'")
+
+
+class ReminderRun(BaseModel):
+    today: date
+    sent: bool = Field(description="True when an email went out")
+    to: list[str] = []
+    reminders: list[Reminder] = Field(description="Sent, or (when nothing was sent) due but not sent")
+
+
+class SentReminder(BaseModel):
+    case_id: str
+    deadline_id: str
+    what: str
+    due: date
+    kind: str
+    sent_at: str
+
+
+class ReminderSetup(BaseModel):
+    email_ready: bool
+    problems: list[str] = Field(description="Why reminders cannot be sent yet (empty when ready)")
+    to: list[str]
+    sender: str
+    host: str
+    days: list[int]
+    app_url: str
+    scheduler_ready: bool = Field(description="REMINDER_TOKEN is long enough, so Cloud Scheduler can start a run")
+    due_now: list[Reminder] = Field(description="What the next run would send")
+    recent: list[SentReminder]
+
+
+class EmailSent(BaseModel):
+    to: list[str]

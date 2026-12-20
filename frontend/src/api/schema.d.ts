@@ -398,6 +398,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reminders/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run
+         * @description Send the reminders due today in one email (none due: no email). Each reminder is sent once.
+         */
+        post: operations["run_api_reminders_run_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Setup
+         * @description How reminders are set up, what the next run would send, and the last ones sent.
+         */
+        get: operations["setup_api_reminders_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reminders/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Test Email
+         * @description Send a test email to REMINDER_TO. Records nothing. At most one every 30 seconds.
+         */
+        post: operations["send_test_email_api_reminders_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -855,6 +915,11 @@ export interface components {
              * @default []
              */
             citations: components["schemas"]["Citation"][];
+        };
+        /** EmailSent */
+        EmailSent: {
+            /** To */
+            to: string[];
         };
         /**
          * EventIn
@@ -1319,6 +1384,96 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** Reminder */
+        Reminder: {
+            /** Id */
+            id: string;
+            /** What */
+            what: string;
+            /** Who */
+            who: string;
+            /**
+             * Due
+             * Format: date
+             */
+            due: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "overdue";
+            /** Days Left */
+            days_left?: number | null;
+            /** Days Late */
+            days_late?: number | null;
+            /** Case Id */
+            case_id: string;
+            /**
+             * Insurer
+             * @default
+             */
+            insurer: string;
+            /**
+             * Kind
+             * @description '30d', '7d', '1d' (the threshold reached) or 'overdue'
+             */
+            kind: string;
+        };
+        /** ReminderRun */
+        ReminderRun: {
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
+            /**
+             * Sent
+             * @description True when an email went out
+             */
+            sent: boolean;
+            /**
+             * To
+             * @default []
+             */
+            to: string[];
+            /**
+             * Reminders
+             * @description Sent, or (when nothing was sent) due but not sent
+             */
+            reminders: components["schemas"]["Reminder"][];
+        };
+        /** ReminderSetup */
+        ReminderSetup: {
+            /** Email Ready */
+            email_ready: boolean;
+            /**
+             * Problems
+             * @description Why reminders cannot be sent yet (empty when ready)
+             */
+            problems: string[];
+            /** To */
+            to: string[];
+            /** Sender */
+            sender: string;
+            /** Host */
+            host: string;
+            /** Days */
+            days: number[];
+            /** App Url */
+            app_url: string;
+            /**
+             * Scheduler Ready
+             * @description REMINDER_TOKEN is long enough, so Cloud Scheduler can start a run
+             */
+            scheduler_ready: boolean;
+            /**
+             * Due Now
+             * @description What the next run would send
+             */
+            due_now: components["schemas"]["Reminder"][];
+            /** Recent */
+            recent: components["schemas"]["SentReminder"][];
+        };
         /** RemovedParagraph */
         RemovedParagraph: {
             /** Purpose */
@@ -1480,6 +1635,24 @@ export interface components {
              * @description One per line of the page's text: left, top, right, bottom (0 to 1)
              */
             boxes: number[][];
+        };
+        /** SentReminder */
+        SentReminder: {
+            /** Case Id */
+            case_id: string;
+            /** Deadline Id */
+            deadline_id: string;
+            /** What */
+            what: string;
+            /**
+             * Due
+             * Format: date
+             */
+            due: string;
+            /** Kind */
+            kind: string;
+            /** Sent At */
+            sent_at: string;
         };
         /** Source */
         Source: {
@@ -2199,6 +2372,119 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ApprovalRow"][];
                 };
+            };
+        };
+    };
+    run_api_reminders_run_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-reminder-token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderRun"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    setup_api_reminders_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderSetup"];
+                };
+            };
+        };
+    };
+    send_test_email_api_reminders_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailSent"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

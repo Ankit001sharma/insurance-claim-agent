@@ -114,6 +114,20 @@ def test_cases_created_at_the_same_moment_get_different_ids(storage):
     assert sorted(ids) == [f"CF-{n:04d}" for n in range(1, 21)]
 
 
+def test_a_reminder_is_claimed_once_even_by_two_runs_at_once(storage):
+    keys = [("CF-0001", "ombudsman_filing", "2026-02-21", k) for k in ("30d", "7d")]
+    rows = [{"key": k, "what": "Last day to complain to the Ombudsman"} for k in keys]
+    with ThreadPoolExecutor(4) as pool:
+        claims = list(pool.map(lambda _: store.claim_reminders(rows), range(4)))
+    assert sum(len(c) for c in claims) == 2                        # each key claimed by exactly one run
+    assert set().union(*claims) == set(keys) == store.reminders_sent()
+    store.release_reminders(keys[:1])
+    assert store.reminders_sent() == set(keys[1:])
+    assert store.claim_reminders(rows) == set(keys[:1])
+    recent = store.recent_reminders()
+    assert len(recent) == 2 and recent[0]["what"] == "Last day to complain to the Ombudsman"
+
+
 def test_a_case_survives_a_restart_and_carries_on(storage):
     headers = {"X-Simulated-Today": "2025-01-22"}
     with TestClient(app, headers=headers) as client:

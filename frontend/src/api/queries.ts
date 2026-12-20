@@ -2,7 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback } from 'react'
 import { api } from './client'
-import type { ApprovalRow, CaseDetail, CaseSummary, Created, DeadlineRow, DocumentRead, DraftKind, EventIn, FoundFacts, Health, Lifecycle, LoginIn, NewCase, ProgressRow, ReplyReading, Rules, Source, UploadedDocument } from './types'
+import type { ApprovalRow, CaseDetail, CaseSummary, Created, DeadlineRow, DocumentRead, DraftKind, EmailSent, EventIn, FoundFacts, Health, Lifecycle, LoginIn, NewCase, ProgressRow, ReminderSetup, ReplyReading, Rules, Source, UploadedDocument } from './types'
 
 export const keys = {
   cases: ['cases'] as const,
@@ -11,6 +11,7 @@ export const keys = {
   approvals: ['approvals'] as const,
   deadlines: ['deadlines'] as const,
   health: ['health'] as const,
+  reminders: ['reminders'] as const,
   rules: ['rules'] as const,
   source: (chunkId: string) => ['source', chunkId] as const,
 }
@@ -105,6 +106,16 @@ export function useRetryAssessment(id: string) {
 
 export function useDeadlines() {
   return useQuery({ queryKey: keys.deadlines, queryFn: () => api<DeadlineRow[]>('/api/deadlines') })
+}
+
+/** How email reminders are set up, what the next daily run would send, and the last ones sent. */
+export function useReminders() {
+  return useQuery({ queryKey: keys.reminders, queryFn: () => api<ReminderSetup>('/api/reminders') })
+}
+
+/** Send a test email to the reminder address (records nothing). */
+export function useSendTestEmail() {
+  return useMutation({ mutationFn: () => api<EmailSent>('/api/reminders/test', { method: 'POST' }) })
 }
 
 const casePath = (id: string) => `/api/cases/${encodeURIComponent(id)}`

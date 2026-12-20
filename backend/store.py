@@ -32,6 +32,9 @@ CREATE TABLE IF NOT EXISTS progress (
     details TEXT, PRIMARY KEY (case_id, seq));
 CREATE TABLE IF NOT EXISTS uploads (
     case_id TEXT PRIMARY KEY, documents TEXT NOT NULL, fact_sources TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS reminders (
+    case_id TEXT NOT NULL, deadline_id TEXT NOT NULL, due TEXT NOT NULL, kind TEXT NOT NULL, what TEXT NOT NULL,
+    sent_at TEXT NOT NULL, PRIMARY KEY (case_id, deadline_id, due, kind));
 """
 
 
@@ -161,3 +164,39 @@ def clear_progress(case_id: str) -> None:
     """Before a retry: the old steps belong to the failed run."""
     with _open() as run:
         run("DELETE FROM progress WHERE case_id = ?", (case_id,))
+
+
+# ---------- deadline reminders (backend/notify/reminders.py) ----------
+# A reminder's key: (case_id, deadline_id, due, kind). A row means it was sent, or is being sent right now.
+
+def reminders_sent() -> set[tuple[str, str, str, str]]:
+    with _open() as run:
+        return {(r["case_id"], r["deadline_id"], r["due"], r["kind"])
+                for r in run("SELECT case_id, deadline_id, due, kind FROM reminders")}
+
+
+def claim_reminders(reminders: list[dict]) -> set[tuple]:
+    """Record these reminders ({"key": (case_id, deadline_id, due, kind), "what": ...}) as sent, before
+    sending; returns the keys not already recorded. Two runs at once (a scheduler retry) cannot both claim
+    the same reminder, so nobody gets it twice."""
+    claimed = set()
+    with _open(one_writer=True) as run:
+        for r in reminders:
+            k = tuple(r["key"])
+            if run("INSERT INTO reminders (case_id, deadline_id, due, kind, what, sent_at) "
+                   "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING", (*k, r["what"], _now())).rowcount:
+                claimed.add(k)
+    return claimed
+
+
+def release_reminders(keys) -> None:
+    """The email could not be sent: forget the claim so the next run tries again."""
+    with _open() as run:
+        for k in keys:
+            run("DELETE FROM reminders WHERE case_id = ? AND deadline_id = ? AND due = ? AND kind = ?", tuple(k))
+
+
+def recent_reminders(limit: int = 10) -> list[dict]:
+    with _open() as run:
+        return [dict(r) for r in run("SELECT * FROM reminders ORDER BY sent_at DESC, case_id, deadline_id LIMIT ?",
+                                     (limit,))]

@@ -26,8 +26,12 @@ def lifecycle_state(case_id: str) -> dict | None:
 
 
 def _deadlines(state: dict | None) -> list[dict]:
+    """Open and overdue deadlines, counted from today. None once the case is closed (the user closing it
+    leaves the last assessment's deadlines in place, but nobody has to meet them any more)."""
+    if not state or state.get("stage") in lifecycle.CLOSED:
+        return []
     now = today()
-    return [as_of(d, now) for d in (state or {}).get("deadlines", []) if d.get("status") in ("open", "overdue")]
+    return [as_of(d, now) for d in state.get("deadlines", []) if d.get("status") in ("open", "overdue")]
 
 
 def _pending(state: dict | None) -> list[dict]:
@@ -70,12 +74,14 @@ def detail(case: dict) -> dict:
 
 
 def all_deadlines() -> list[dict]:
+    """Open and overdue deadlines of open cases, soonest first, each with its case's id, title and insurer."""
     rows = []
     for case in store.list_cases():
         if case["job_status"] != "done":
             continue
         for d in _deadlines(lifecycle_state(case["id"])):
-            rows.append({**d, "case_id": case["id"], "case_title": case["title"]})
+            rows.append({**d, "case_id": case["id"], "case_title": case["title"],
+                         "insurer": case["case_input"].get("insurer", "")})
     return _soonest(rows)
 
 
