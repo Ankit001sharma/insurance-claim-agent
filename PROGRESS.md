@@ -545,7 +545,7 @@ Done when: met in code and tests; not yet sent through real Gmail (owner: DEPLOY
 - Older bug found in the review, fixed: a case closed by the user ("I accept the outcome") still showed its
   open deadlines on the Deadlines page and as its next deadline. Closed cases now have none.
 
-## 20 Dec - Backlog 4: stronger model for the judge (in progress)
+## 20 Dec - Backlog 4: stronger model for the judge (done: kept Flash-Lite)
 Done when: a stronger judge is compared with the current one on dev and held-out, and kept or dropped on its
 score and cost per case. Met so far: tooling and the free dev baseline.
 - The judge now uses MODEL_STRONG; every other agent MODEL_FAST. Before, no agent used MODEL_STRONG, so
@@ -558,7 +558,50 @@ score and cost per case. Met so far: tooling and the free dev baseline.
   12/14), grounds recall 0.69, precision 0.60, rules recall 0.58, partial 0/4, $0.198, 0 errors.
   The 17 Dec run itself scored 79.2%. Same model and same research, yet one decision changed (HNR-018), so a
   one-case difference between judges is noise. Wrong both times: HNR-014, 016, 019, 020.
+- Held-out, full team (3 cases from 17 Dec, 12 from 20 Dec): 80.0% decisions (12/15; contest 10/13, accept 2/2),
+  grounds recall 0.42, precision 0.39, rules recall 0.37, partial 0/2, $0.238, 0 errors. The single agent got
+  66.7% (10/15) on 15 Dec; the team fixed HO-007 and HO-013 and broke none. Still below "always contest"
+  (86.7%: 13 of the 15 are contest cases). Wrong: HO-002, 003, 011, each a valid complaint it told the user to
+  drop. HO-003 was judged by gemini-flash-latest (a fallback on 17 Dec), so this score mixes models.
+- Held-out baseline, Flash-Lite judge only, on that team run's inputs: 73.3% (11/15; contest 9/13, accept 2/2),
+  grounds recall 0.38, precision 0.36, rules recall 0.37, $0.133, 0 errors. HO-004 changed to wrong; HO-002, 003
+  and 011 were wrong again. So the team is at 73-80% here, and its lead over the single agent (66.7%) is
+  only 1-2 cases: not proven.
+- **To beat: 31 of 39 (dev 20/24, held-out 11/15).** One case per set is noise. A stronger judge should fix
+  several of HNR-014, HNR-019, HO-002, 003, 004, 011 (valid complaints told to drop) without losing the dev
+  accept cases (12/14).
+- Blind test of a stronger judge, part 1 (16 cases), 20 Dec, no API cost: four Claude Opus 5.5 agents (Claude Code) judged 16 saved
+  cases from the same judge prompt, briefing and debate. Transcripts show they opened only their own packs.
+  Cases: all 8 the baseline got wrong plus 8 it got right, so the score is NOT comparable with 31/39.
+  Claude 12/16 (contest 5/8, accept 7/8), Flash-Lite 8/16 (contest 2/8, accept 6/8). Fixed: HNR-016, HNR-019,
+  HO-002, HO-004 (three of the four at low confidence). Broke none of the 8. Still wrong: HNR-014, HNR-020,
+  HO-003, HO-011. Valid complaints told to drop: 3, was 6. Grounds recall 0.62 (was 0.34), rules recall 0.50
+  (was 0.56). All quotes verified. HO-001 and HO-010 fail the "at least one rule" check, as their packs had no
+  passages to quote.
+  Files: evals/runs/blind-claude-judge-20261220 (not in git; judge_key holds the answers).
+- Part 2, the other 23 cases (all right in the baseline), same rules, six agents: 20/23. Broke HO-007 and HO-013
+  (valid complaints told to drop) and HNR-022 (contested a valid rejection).
+- **All 39: Claude Opus 5.5 32 (82.1%), Flash-Lite 31 (79.5%). No real difference.** Dev 21/24 against 20/24,
+  held-out 11/15 against 11/15. 4 fixed, 3 broken. Valid complaints told to drop: 5, was 6. Accept cases 14/16
+  both. Grounds recall 0.64 (was 0.57), rules recall 0.55 (was 0.50), partial 1/6 (was 0/6).
+  Limits: no search tool, resubmits or verifier round; 3-4 cases per agent; one run; HNR-022's saved briefing has
+  old wording. It says nothing direct about Gemini Pro or Claude Sonnet.
+- **Decided by the owner, 20 Dec: keep Flash-Lite as the judge; don't pay for a stronger one now.** Both judges
+  miss HNR-014, HNR-020, HO-003 and HO-011, so look next at what the judge is given, using dev cases only.
+- Found by that test: the 17 Dec dev team run (10:35) used the case wording from before the B10 edits (committed
+  11:11). HNR-005, 022, 023 and 024 still carry old wording in its saved research or debate, such as "not an
+  admission". Every judge re-run from it sees the same text, so comparing judges is fair, but the dev scores
+  (19/24 and 20/24) may be slightly flattered. A fresh dev team run would fix this (uses free quota).
 - A stronger judge needs a paid key: free Flash allows about 20 calls a day and Pro none.
+- Next: backlog 5, find 8-10 court judgments the insurer won.
+
+## 20 Dec - Backlog 5: more cases the insurer won (in progress)
+Done when: 8-10 cases the insurer won, each checked by the owner, are in data/heldout_cases.
+- Found 12 recommended and 5 reserve candidates: data/heldout_cases/CANDIDATES.md. 3 are court judgments, 9 are
+  Ombudsman awards from 2015-2017. Consumer courts rarely side with the insurer on this ground.
+- The Ombudsman council's older award books are still public (our 9 Dec note said the lists were gone).
+- Next: the owner ticks the ones to keep and downloads PDFs for rows 1-3; then write HO-016 onwards, without the
+  Ombudsman's reasoning in the inputs (the B10 mistake). Old held-out scores won't compare with the larger set.
 
 ## Log
 - 14 Dec: first full run 79.2%. Fixes: required document citations, self-correction loop, stay hours by code.

@@ -39,5 +39,6 @@ Optional later: one plan each from Care, Niva Bupa or HDFC Ergo.
 
 ## Notes
 - cioins.co.in no longer publishes monthly award lists (downloads now need the complainant's OTP).
+  Its older award books still download directly (checked 20 Dec 2026): see data/heldout_cases/CANDIDATES.md.
 - Extra test cases: consumer court judgments from indiankanoon.org
   (search "hospitalisation was not required" insurance consumer).
