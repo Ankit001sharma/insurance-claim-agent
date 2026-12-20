@@ -1,6 +1,6 @@
 """Settings loaded from .env. Import `settings` everywhere instead of reading os.environ."""
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -44,6 +44,15 @@ class Settings:
 
 
 settings = Settings()
+
+
+def use_models(**changes) -> Settings:
+    """Change the models for the rest of this process, e.g. use_models(model_strong="gemini/gemini-flash-latest",
+    fallback_models=()). For evals that compare models without editing .env (which wins over the terminal).
+    backend.core.llm reads the new values; modules that copied `settings` earlier keep the old ones."""
+    global settings
+    settings = replace(settings, **changes)
+    return settings
 
 
 def flag(name: str) -> bool:

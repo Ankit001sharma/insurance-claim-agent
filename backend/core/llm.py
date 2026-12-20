@@ -12,7 +12,7 @@ import os
 import re
 import time
 
-from backend.core.config import settings  # first: loads .env and sets LiteLLM environment options
+from backend.core import config  # first: loads .env and sets LiteLLM environment options
 from backend.core.tracing import span
 
 import litellm
@@ -37,7 +37,7 @@ class BudgetExceeded(Exception):
 class CostTracker:
     """Tracks spend for one case and stops before the cap is passed."""
 
-    def __init__(self, cap_usd: float = settings.max_cost_per_case_usd):
+    def __init__(self, cap_usd: float = config.settings.max_cost_per_case_usd):
         self.cap_usd = cap_usd
         self.spent_usd = 0.0
         self.models: list[str] = []   # which model answered each call
@@ -59,9 +59,10 @@ def chat(messages: list[dict], tools: list[dict] | None = None, tier: str = "fas
          tracker: CostTracker | None = None, max_waits: int = 5, **kwargs):
     """One model turn. Returns the assistant message (.content, and .tool_calls when tools are given).
 
-    tier: "fast" (extraction) or "strong" (arguing, verifying), mapped to MODEL_FAST / MODEL_STRONG.
+    tier: "strong" (the team's judge) or "fast" (every other agent), mapped to MODEL_STRONG / MODEL_FAST.
     """
-    model = settings.model_strong if tier == "strong" else settings.model_fast
+    current = config.settings          # read now, so config.use_models() takes effect
+    model = current.model_strong if tier == "strong" else current.model_fast
     if model.startswith("gemini/"):
         # Gemini Flash models "think" first and that uses the token budget: keep it low.
         kwargs.setdefault("reasoning_effort", "low")
@@ -72,7 +73,7 @@ def chat(messages: list[dict], tools: list[dict] | None = None, tier: str = "fas
     kwargs.setdefault("temperature", 0)
 
     last_error = None
-    for name in [model, *settings.fallback_models]:
+    for name in [model, *current.fallback_models]:
         for _ in range(max_waits):
             _pace()
             try:

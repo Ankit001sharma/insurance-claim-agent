@@ -8,12 +8,16 @@ Agents: policy researcher and medical evidence agent (Day 12); policyholder's ad
 counsel and a rebuttal round (Day 13); the judge (the single agent's loop, reading the briefing and
 the debate); verify (code checks, Day 14 extends it).
 
-    from backend.graph.team import run
+The judge uses the "strong" model (MODEL_STRONG); every other agent the "fast" one (MODEL_FAST).
+
+    from backend.graph.team import run, rejudge
     result = run({"id": "HNR-001", ...})   # same input and output shape as single_agent.run
+    again = rejudge(case_input, result)    # only the judge and verifier again, on the same research and debate
 """
 from langgraph.graph import END, StateGraph
 
 from backend.agents import debate, medical_evidence, policy_researcher, single_agent, verifier
+from backend.core.citations import load_chunks
 from backend.graph.briefing import render as render_briefing, render_debate
 from backend.core.tracing import case_trace, current_trace_url, flush, span
 from backend.graph.state import CaseFile, entry, new_case_file
@@ -22,6 +26,7 @@ from backend.rules.stay import stay_facts
 # How many times the judge may decide: the verifier can send the decision back once, with its notes.
 MAX_DECIDE_ROUNDS = 2
 REBUTTAL_ROUND = True   # False saves 2 model calls per case
+JUDGE_TIER = "strong"   # the model the judge uses: MODEL_STRONG
 
 
 # ---------- nodes: each reads the case file and returns only the fields it changes ----------
@@ -124,7 +129,7 @@ def decide(cf: CaseFile, decide_fn=None, chat_fn=None, search_fn=None) -> dict:
         answer = decide_fn(cf["case_input"])
     else:
         kw = {k: v for k, v in (("chat_fn", chat_fn), ("search_fn", search_fn)) if v}
-        answer = single_agent.run(cf["case_input"], briefing=briefing, known_chunks=_known(cf), **kw)
+        answer = single_agent.run(cf["case_input"], briefing=briefing, known_chunks=_known(cf), tier=JUDGE_TIER, **kw)
     rounds = cf.get("decide_rounds", 0) + 1
     return {"assessment": answer, "decide_rounds": rounds,
             "cost_usd": cf.get("cost_usd", 0.0) + (answer.get("cost_usd") or 0.0),
@@ -216,14 +221,48 @@ def run(case_input: dict, decide_fn=None, chat_fn=None, search_fn=None) -> dict:
     return run_streaming(case_input, None, decide_fn, chat_fn, search_fn)
 
 
-def run_streaming(case_input: dict, on_step=None, decide_fn=None, chat_fn=None, search_fn=None) -> dict:
+def _chunk_ids(value) -> set[str]:
+    """Every chunk_id anywhere inside a saved answer's evidence or debate."""
+    if isinstance(value, dict):
+        found = {value["chunk_id"]} if isinstance(value.get("chunk_id"), str) else set()
+        return found.union(*(_chunk_ids(v) for v in value.values()))
+    if isinstance(value, list):
+        return set().union(*(_chunk_ids(v) for v in value))
+    return set()
+
+
+def from_saved(case_input: dict, saved: dict) -> CaseFile:
+    """A case file with the research and debate of an earlier team answer (run()'s output), ready for the
+    judge. The passages the researcher searched are not saved; the ones the team cited are reloaded."""
+    evidence, argued = saved.get("evidence") or {}, saved.get("debate") or {}
+    if not evidence or not argued.get("patient") or not argued.get("insurer"):
+        raise ValueError("This answer has no saved research and debate (not a team answer?).")
+    cf = new_case_file(case_input.get("id", "case"), case_input)
+    cf.update(policy_findings={"passages": evidence.get("policy") or [],
+                               "seen": load_chunks(sorted(_chunk_ids([evidence, argued])))},
+              medical_findings={"findings": (evidence.get("medical") or {}).get("findings") or [],
+                                "missing": (evidence.get("medical") or {}).get("missing") or []},
+              patient_case=argued["patient"], insurer_case=argued["insurer"],
+              rebuttals=argued.get("rebuttals") or {})
+    return cf
+
+
+def rejudge(case_input: dict, saved: dict, chat_fn=None, search_fn=None) -> dict:
+    """Only the judge and the verifier again, on the research and debate saved in an earlier team answer:
+    compares judges (models, prompts) on exactly the same inputs, at a fraction of a full run's calls.
+    cost_usd is the judge's and verifier's only."""
+    return run_streaming(case_input, None, None, chat_fn, search_fn, start=from_saved(case_input, saved))
+
+
+def run_streaming(case_input: dict, on_step=None, decide_fn=None, chat_fn=None, search_fn=None,
+                  start: CaseFile | None = None) -> dict:
     """Like run, but calls on_step(log_entry) for every step as soon as an agent finishes it
-    (the API writes these to the store so the UI can show them live)."""
+    (the API writes these to the store so the UI can show them live). start: a case file to begin from."""
     graph = _graph(decide_fn, chat_fn, search_fn)
     case_id = case_input.get("id", "case")
     with case_trace(case_id, system="team") as root:
         cf = {}
-        for mode, chunk in graph.stream(new_case_file(case_id, case_input), {"recursion_limit": 30},
+        for mode, chunk in graph.stream(start or new_case_file(case_id, case_input), {"recursion_limit": 30},
                                         stream_mode=["updates", "values"]):
             if mode == "values":
                 cf = chunk

@@ -53,13 +53,17 @@ def compare(path_a: Path, path_b: Path) -> dict:
                                 for x in (ra, rb))
     return {"a": {"system": a["system"], "report": str(path_a), "summary": rescore(ra)},
             "b": {"system": b["system"], "report": str(path_b), "summary": rescore(rb)},
-            "compared_cases": len(common), "rows": rows}
+            "compared_cases": len(common), "rows": rows,
+            "same_inputs": a.get("judge_inputs_from") == b.get("judge_inputs_from")}
 
 
 def print_comparison(result: dict) -> None:
     a, b = result["a"], result["b"]
     print(f"A = {a['system']}  ({a['report']})\nB = {b['system']}  ({b['report']})")
     print(f"Compared on the {result['compared_cases']} cases present in both reports.")
+    if not result["same_inputs"]:
+        print("WARNING: the judges did not read the same research and debate (different --from runs), "
+              "so the difference is not the judge's alone.")
     print(f"\n{'metric':28} {'A':>12} {'B':>12}")
     for m in METRICS:
         print(f"{m:28} {str(a['summary'].get(m, '-')):>12} {str(b['summary'].get(m, '-')):>12}")

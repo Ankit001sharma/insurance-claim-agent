@@ -4,6 +4,15 @@
     python -m evals.run_eval --system single_agent --limit 3        (try 3 cases first)
     python -m evals.run_eval --system single_agent --resume         (continue an interrupted run)
 
+Comparing judges (the team's deciding model): re-run only the judge and verifier on the research and
+debate saved by an earlier team run, so both judges read exactly the same inputs:
+    python -m evals.run_eval --system judge --from evals/runs/20261217-103515-dev-team.json --no-fallbacks
+    python -m evals.run_eval --system judge --from evals/runs/20261217-103515-dev-team.json --no-fallbacks \
+        --judge-model gemini/gemini-flash-latest
+    python -m evals.compare --latest judge-gemini-flash-lite-latest judge-gemini-flash-latest
+--judge-model sets MODEL_STRONG for this run only; the report is named after it (judge-<model>).
+--no-fallbacks: a model that fails is an error, not quietly replaced by MODEL_FALLBACKS.
+
 Each case's answer is saved as soon as it is done, so a stopped run loses nothing.
 """
 import argparse
@@ -11,6 +20,7 @@ import json
 from datetime import datetime
 from pathlib import Path
 
+from backend.core import config
 from evals.cases import load_cases, system_input
 from evals.scorer import score_case, summarise
 
@@ -40,6 +50,24 @@ def team(inp: dict) -> dict:
     return run_team(inp)
 
 
+def judge_from(team_report: Path):
+    """A system that re-runs only the team's judge (and verifier) on each case's saved team answer."""
+    work_dir = Path(team_report).with_suffix(".d")
+    if not work_dir.is_dir():
+        raise SystemExit(f"No saved answers at {work_dir} (give the .json report of a team run).")
+
+    def judge(inp: dict) -> dict:
+        from backend.graph.team import rejudge
+        saved = work_dir / f"{inp['id']}.json"
+        if not saved.exists():
+            raise ValueError(f"the team run has no answer for {inp['id']}")
+        earlier = json.loads(saved.read_text(encoding="utf-8"))
+        if earlier.get("error"):
+            raise ValueError(f"the team run failed on {inp['id']}: {earlier['error'][:80]}")
+        return rejudge(inp, earlier["answer"])
+    return judge
+
+
 SYSTEMS = {"always_contest": always_contest, "always_accept": always_accept,
            "single_agent": single_agent, "team": team}
 
@@ -60,7 +88,10 @@ def _oracle(case: dict) -> dict:  # reads the answers: only for testing the scor
 
 
 def run(system_name: str, limit: int | None = None, resume: bool = False, only: list[str] | None = None,
-        which: str = "dev") -> dict:
+        which: str = "dev", system_fn=None, extra: dict | None = None) -> dict:
+    """system_fn: the system to run (default SYSTEMS[system_name]); system_name then only names the report.
+    extra: added to the report (e.g. which run the judge's inputs came from)."""
+    system_fn = system_fn or SYSTEMS.get(system_name)
     cases = load_cases(scored_only=True, which=which)
     if only:
         cases = [c for c in cases if c["id"] in only]
@@ -75,6 +106,11 @@ def run(system_name: str, limit: int | None = None, resume: bool = False, only: 
     if work_dir is None:
         work_dir = RUNS_DIR / f"{datetime.now():%Y%m%d-%H%M%S}-{which}-{system_name}.d"
         work_dir.mkdir()
+    about = work_dir / "about.txt"        # what this run was started with: a resumed run must match it
+    if about.exists() and about.read_text(encoding="utf-8") != json.dumps(extra or {}):
+        raise SystemExit(f"Cannot resume {work_dir.name}: it was started with {about.read_text(encoding='utf-8')}. "
+                         "Run again without --resume.")
+    about.write_text(json.dumps(extra or {}), encoding="utf-8")
 
     results, scores = [], []
     network_failures = 0          # consecutive cases that failed because the API could not be reached
@@ -85,7 +121,7 @@ def run(system_name: str, limit: int | None = None, resume: bool = False, only: 
             answer, error = previous_result["answer"], None   # finished earlier: reuse
         else:                                                   # new, or failed earlier: (re)run
             try:
-                answer = _oracle(case) if system_name == "oracle" else SYSTEMS[system_name](system_input(case))
+                answer = _oracle(case) if system_name == "oracle" else system_fn(system_input(case))
                 error = None
             except Exception as e:  # one failing case should not stop the run
                 answer, error = {"decision": None, "grounds": [], "rules": []}, f"{type(e).__name__}: {e}"
@@ -113,22 +149,41 @@ def run(system_name: str, limit: int | None = None, resume: bool = False, only: 
     if len(used) > 1:
         print("WARNING: more than one model answered in this run; scores mix models.")
     summary["cost_usd"] = round(sum(r["answer"].get("cost_usd", 0) or 0 for r in results), 4)
+    current = config.settings
+    summary["models_configured"] = {"fast": current.model_fast, "strong": current.model_strong,
+                                    "fallbacks": list(current.fallback_models)}
     report = work_dir.with_suffix(".json")
     summary["set"] = which
-    report.write_text(json.dumps({"system": system_name, "set": which, "summary": summary, "results": results},
-                                 indent=2, ensure_ascii=False), encoding="utf-8")
+    report.write_text(json.dumps({"system": system_name, "set": which, **(extra or {}), "summary": summary,
+                                  "results": results}, indent=2, ensure_ascii=False), encoding="utf-8")
     return {"summary": summary, "report": str(report)}
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--system", default="always_accept", choices=[*SYSTEMS, "oracle"])
+    ap.add_argument("--system", default="always_accept", choices=[*SYSTEMS, "judge", "oracle"])
+    ap.add_argument("--from", dest="from_run", type=Path,
+                    help="with --system judge: the team run (.json report) whose research and debate to reuse")
+    ap.add_argument("--judge-model", help="MODEL_STRONG for this run only, e.g. gemini/gemini-flash-latest")
+    ap.add_argument("--no-fallbacks", action="store_true", help="a failing model is an error, not replaced")
     ap.add_argument("--limit", type=int, help="only the first N cases")
     ap.add_argument("--only", nargs="*", help="only these case ids, e.g. HNR-001 HNR-007")
     ap.add_argument("--resume", action="store_true", help="continue the latest run of this system")
     ap.add_argument("--set", default="dev", choices=["dev", "heldout"],
                     help="dev = Ombudsman awards used while building; heldout = court judgments, never tuned on")
     a = ap.parse_args()
-    result = run(a.system, limit=a.limit, resume=a.resume, only=a.only, which=a.set)
+    if a.judge_model:
+        config.use_models(model_strong=a.judge_model)
+    if a.no_fallbacks:
+        config.use_models(fallback_models=())
+    name, fn, extra = a.system, None, {}
+    if a.system == "judge":
+        if not a.from_run:
+            ap.error("--system judge needs --from <team run report>")
+        name = "judge-" + config.settings.model_strong.split("/")[-1]
+        fn, extra = judge_from(a.from_run), {"judge_inputs_from": a.from_run.name}
+    elif a.from_run:
+        ap.error("--from is only for --system judge")
+    result = run(name, limit=a.limit, resume=a.resume, only=a.only, which=a.set, system_fn=fn, extra=extra)
     print(json.dumps(result["summary"], indent=2))
     print("Report:", result["report"])

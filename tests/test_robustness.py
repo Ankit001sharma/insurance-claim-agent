@@ -15,7 +15,7 @@ from evals.cases import load_cases, system_input
 # ---------- A1: the budget cap stops the case and never tries another model ----------
 def test_budget_cap_stops_without_trying_fallback(monkeypatch):
     calls = []
-    monkeypatch.setattr(llm, "settings", NS(model_fast="gemini/a", model_strong="gemini/a",
+    monkeypatch.setattr(llm.config, "settings", NS(model_fast="gemini/a", model_strong="gemini/a",
                                             fallback_models=("gemini/b",)))
     monkeypatch.setattr(llm, "_pace", lambda: None)
     monkeypatch.setattr(llm, "completion", lambda model, **k: calls.append(model) or
@@ -45,7 +45,7 @@ def test_rate_limit_waits_then_retries_same_model(monkeypatch):
         if len(calls) == 1:
             raise FakeRateLimit("per minute limit; Please retry in 0.0s")
         return NS(choices=[NS(message=NS(content="ok", tool_calls=None))])
-    monkeypatch.setattr(llm, "settings", NS(model_fast="gemini/a", model_strong="gemini/a",
+    monkeypatch.setattr(llm.config, "settings", NS(model_fast="gemini/a", model_strong="gemini/a",
                                             fallback_models=("gemini/b",)))
     monkeypatch.setattr(llm, "_pace", lambda: None)
     monkeypatch.setattr(llm.time, "sleep", lambda s: None)
