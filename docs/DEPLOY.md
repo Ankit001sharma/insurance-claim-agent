@@ -14,7 +14,8 @@ Every command below is for **PowerShell**, run from the repository root.
 > phone numbers, email addresses, ID / policy / claim numbers, dates of birth and addresses
 > (`backend/core/privacy.py`). Langfuse gets no case text. The medical details still go to Gemini, and
 > on the free tier Google may use what it is sent to improve its products (check Google's current Gemini
-> API terms). A name typed without a label or title ("my husband Ramesh") is not caught either.
+> API terms). A name typed without a label or title ("my husband Ramesh") is caught only if it is the
+> patient's name given on the new case form.
 > Before real patients' papers: use a paid Gemini key (or another provider that does not train on what it
 > is sent), and leave `TRACE_CONTENT` unset.
 

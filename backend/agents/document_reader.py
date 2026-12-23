@@ -33,6 +33,7 @@ MAX_QUOTE_LINES = 8
 INSURER, HOSPITAL = ("rejection_letter",), tuple(k for k in KINDS if k != "rejection_letter")
 # field -> (which kinds of document may state it, what to look for)
 FIELDS = {
+    "patient_name": (HOSPITAL, "the patient's name (the person who was in hospital), as printed"),
     "insurer": (tuple(KINDS), "the insurance company's name"),
     "rejection_date": (INSURER, "the date of the rejection letter"),
     "rejection_reason_as_written": (INSURER, "the insurer's reason for rejecting the claim, in its own words"),

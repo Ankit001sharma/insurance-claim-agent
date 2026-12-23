@@ -196,3 +196,112 @@ def test_team_steps_record_the_shape_of_their_output_not_its_text(trace):
     assert "Kale" not in recorded and "vomiting" not in recorded
     assert trace[-1]["output"] == {"medical_findings": {"findings": "1 items", "summary": "text, 25 characters",
                                                         "steps": 3}}
+
+
+# ---------- the patient's name given on the case: hidden even with no label or title ----------
+NAMED = "My husband Ramesh could not keep fluids down. RAMESH KUMAR VERMA was admitted; Dear Mrs. Kulkarni."
+
+
+def test_a_known_name_is_hidden_wherever_it_appears(monkeypatch):
+    sent = _model(monkeypatch, lambda messages: NS(content="Ramesh's claim: [PERSON_1], [PERSON_3]", tool_calls=None))
+    with privacy.known_names("ramesh kumar verma"):
+        message = llm.chat([{"role": "user", "content": NAMED}])
+    seen = json.dumps(sent)
+    assert not [s for s in ["Ramesh", "RAMESH", "VERMA", "KUMAR", "Kulkarni"] if s in seen]
+    assert "Mrs." in seen and "fluids" in seen
+    # as typed is [PERSON_1], then Title Case and CAPITALS, then the parts: each goes back exactly
+    assert message.content == "Ramesh's claim: ramesh kumar verma, RAMESH KUMAR VERMA"
+
+
+def test_a_title_typed_with_the_name_is_not_hidden_as_a_word():
+    with privacy.known_names("Mrs. Asha Verma"):
+        hidden, _ = privacy.mask_messages([{"role": "user", "content": "Mrs. Asha Verma and Mrs Kale"}])
+    assert hidden[0]["content"].startswith("[PERSON_1] and Mrs ")
+
+
+def test_the_name_is_hidden_only_inside_its_own_case(monkeypatch):
+    sent = _model(monkeypatch, lambda messages: NS(content="ok", tool_calls=None))
+    with privacy.known_names("Ramesh Verma"):
+        llm.chat([{"role": "user", "content": "Ramesh was admitted"}])
+    llm.chat([{"role": "user", "content": "Ramesh was admitted"}])          # another case, no name given
+    assert "Ramesh" not in json.dumps(sent[0]) and "Ramesh" in json.dumps(sent[1])
+
+
+def test_the_team_never_sends_the_patient_name(monkeypatch):
+    pytest.importorskip("langgraph")
+    from backend.graph import team
+    empty = {"findings": [], "passages": [], "points": [], "answers": [], "concede": [], "checks": []}
+    sent = _model(monkeypatch, lambda messages: None)
+    monkeypatch.setattr(llm, "completion", lambda model, messages, tools=None, **kw: (
+        sent.append(json.loads(json.dumps(messages))),
+        NS(choices=[NS(message=tool_message(tools[-1]["function"]["name"], empty))]))[1])
+    case = {"id": "T-1", "patient_name": "Ramesh Verma", "rejection_reason_as_written": "hospitalisation not required",
+            "facts": {"admission": "2024-01-01", "discharge": "2024-01-03", "diagnosis": "fever"},
+            "insurer_argument": "Mr. Verma was stable", "complainant_argument": "Ramesh could not keep fluids down"}
+    team.run(case, decide_fn=lambda inp: {"decision": "contest", "grounds": [], "rules": [], "cost_usd": 0.0},
+             search_fn=lambda *a, **k: [])
+    assert sent and "fluids" in json.dumps(sent)
+    assert "Ramesh" not in json.dumps(sent) and "Verma" not in json.dumps(sent)
+
+
+def test_drafts_advice_and_reply_reading_run_with_the_patient_name_hidden():
+    pytest.importorskip("langgraph")
+    from langgraph.checkpoint.memory import InMemorySaver
+
+    from backend.core.clock import set_today
+    from backend.graph import lifecycle
+    seen = []
+
+    def draft(kind, case_input, assessment, status, events=None, note=None, extra_texts=None):
+        seen.append(("draft", privacy.active_names()))
+        return {"kind": kind, "subject": "s", "paragraphs": [], "removed": [], "placeholders_left": [],
+                "problems": [], "text": "letter", "cost_usd": 0.0}
+
+    def advise(status, assessment, reply_reading=None):
+        seen.append(("advise", privacy.active_names()))
+        return {"explanation": "e", "options": [], "recommendation": None, "dropped": [], "cost_usd": 0.0}
+
+    def read(text, case_input):
+        seen.append(("read", privacy.active_names()))
+        return {"outcome": "rejected", "proposed_event": {"kind": "insurer_reply", "on": "2025-02-10",
+                                                          "outcome": "rejected"}}
+    lifecycle.use(lifecycle.build(assess_fn=lambda inp: {"decision": "contest", "summary": "s", "grounds": [],
+                                                         "rules": [], "cost_usd": 0.0, "evidence": {"medical": {}}},
+                                  checkpointer=InMemorySaver(), draft_fn=draft, advise_fn=advise))
+    set_today("2025-02-20")
+    try:
+        lifecycle.open_case("C-1", {"id": "C-1", "patient_name": "Ramesh Verma", "facts": {},
+                                    "rejection_reason_as_written": "hospitalisation not required"},
+                            events=[{"kind": "rejection_received", "on": "2025-01-10"},
+                                    {"kind": "complaint_sent", "on": "2025-01-20"}])
+        lifecycle.propose_reply("C-1", "We have reviewed your complaint.", read_fn=read)
+    finally:
+        set_today(None)
+        lifecycle.use(None)
+    assert {kind for kind, _ in seen} == {"draft", "advise", "read"}
+    assert all(names == ("Ramesh Verma",) for _, names in seen), seen
+    assert privacy.active_names() == ()
+
+
+def test_the_document_reader_proposes_the_patient_name_without_seeing_it(monkeypatch):
+    def answer(messages):
+        line = next(x for x in messages[-1]["content"].splitlines() if x.startswith("Patient name"))
+        return tool_message("submit_facts", {"facts": [
+            {"field": "patient_name", "document": 1, "value": line.split()[2], "quote": line}]})
+    sent = _model(monkeypatch, answer)
+    documents = [{"name": "summary.pdf", "kind": "discharge_summary", "pages": [{"page": 1, "text": SUMMARY}]}]
+    found = read_documents(documents, chat_fn=llm.chat)
+    assert "Asha" not in json.dumps(sent)
+    fact = next(f for f in found["facts"] if f["field"] == "patient_name")
+    assert fact["value"] == "Asha Verma" and fact["citations"][0]["quote"].startswith("Patient name Asha Verma")
+
+
+def test_a_case_keeps_the_patient_name_and_limits_its_length(monkeypatch, tmp_path):
+    pytest.importorskip("fastapi")
+    pytest.importorskip("langgraph")
+    from tests.test_api import CASE, _create, make_client
+    client = next(make_client(monkeypatch, tmp_path))
+    case_id = _create(client, {**CASE, "patient_name": "Asha Verma"})
+    detail = client.get(f"/api/cases/{case_id}").json()
+    assert detail["case_input"]["patient_name"] == "Asha Verma" and "Asha" not in detail["case_text"]
+    assert client.post("/api/cases", json={**CASE, "patient_name": "x" * 201}).status_code == 422

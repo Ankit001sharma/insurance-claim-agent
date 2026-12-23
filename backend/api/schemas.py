@@ -72,6 +72,9 @@ class NewCase(BaseModel):
     # Maximum lengths: every agent reads the case text, so its size is the cost of a case (audit B7).
     title: str | None = Field(None, max_length=200,
                               description="Shown in the cases list; made from insurer and diagnosis if left out")
+    patient_name: str | None = Field(None, max_length=200, description=(
+        "Optional. Never shown to the AI model: hidden wherever it appears in the papers and text "
+        "(backend/core/privacy.py), and not part of the case text the agents read"))
     insurer: str = Field(min_length=1, max_length=200)
     rejection_reason_as_written: str = Field(min_length=1, max_length=2_000)
     rejection_date: date | None = Field(None, description="Date on the rejection letter; starts the deadlines")

@@ -9,7 +9,7 @@ npm install          # once
 npm run dev          # http://localhost:5173 (start the API first, with AGENTS_FAKE=1)
 npm run build        # type-check and build to dist/
 npm run lint         # oxlint
-npm run api:types    # after any API change, with the API running: regenerates src/api/schema.d.ts
+npm run api:types    # after any API change: regenerates src/api/schema.d.ts from the backend code (CI checks it)
 ```
 
 Layout: `src/pages/` one file per screen, `src/components/` one component per file, `src/api/` every

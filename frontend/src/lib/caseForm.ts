@@ -4,6 +4,7 @@ import type { NewCase, UploadedDocument } from '../api/types'
 import type { FactSources } from './papers'
 
 export type CaseForm = {
+  patient_name: string
   insurer: string
   rejection_reason_as_written: string
   rejection_date: string
@@ -21,6 +22,7 @@ export type CaseForm = {
 export type FormErrors = Partial<Record<keyof CaseForm, string>>
 
 export const EMPTY_FORM: CaseForm = {
+  patient_name: '',
   insurer: '',
   rejection_reason_as_written: '',
   rejection_date: '',
@@ -70,6 +72,7 @@ function numberOrNull(value: string): number | null {
 
 export function toNewCase(form: CaseForm, documents: UploadedDocument[] = [], sources: FactSources = {}): NewCase {
   return {
+    patient_name: form.patient_name.trim() || null,
     insurer: form.insurer.trim(),
     rejection_reason_as_written: form.rejection_reason_as_written.trim(),
     rejection_date: form.rejection_date || null,

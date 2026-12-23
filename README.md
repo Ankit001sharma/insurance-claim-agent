@@ -98,7 +98,8 @@ scans and clear photos work; handwriting does not. Scans are read on this machin
 by a model. With real agents, "Find the facts" is one model call, and the papers'
 text goes to the model provider: never upload real medical records on the free tier.
 
-After changing the API, regenerate the frontend's types with `npm run api:types` (API running).
+After changing the API, regenerate the frontend's types with `python scripts/api_types.py` (no server needed);
+CI fails if they are out of date.
 
 ## Deploy
 One container (`Dockerfile`: builds the web app, then serves it from the API) on Google Cloud Run.

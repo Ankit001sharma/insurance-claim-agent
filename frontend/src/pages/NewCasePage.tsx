@@ -113,6 +113,14 @@ export function NewCasePage() {
           found={facts && new Set(facts.map((f) => f.field)).size}
         />
 
+        <FormSection title="Patient">
+          <Field
+            {...field('patient_name')}
+            label="Patient's name"
+            hint="Optional. The AI model never sees it: it is hidden wherever it appears in your papers and text."
+          />
+        </FormSection>
+
         <FormSection title="Insurer and rejection">
           <Field {...field('insurer')} label="Insurer" required />
           <Field

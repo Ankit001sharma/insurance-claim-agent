@@ -1,4 +1,5 @@
-# Runs on every push and pull request: the offline tests (also on Postgres), ruff, and the frontend checks.
+# Runs on every push and pull request: the offline tests (also on Postgres), ruff, that the frontend's API
+# types match the backend, and the frontend checks.
 # No secrets: tests/conftest.py blocks the model and embedding APIs, and `live` tests need RUN_LIVE_API=1.
 # The database is a throwaway container that lives only for the run (its password is not a secret).
 # GitHub sets CI=true, so a missing search index (data/processed, committed) fails the run instead of
@@ -38,10 +39,15 @@ jobs:
         with:
           python-version: "3.12"          # the container's version (Dockerfile)
           cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
       - name: Install
         run: pip install -r requirements.txt ruff==0.17.8
       - name: Ruff
         run: ruff check .
+      - name: Frontend API types match the backend
+        run: python scripts/api_types.py --check
       - name: Tests (no API calls)
         run: python -m pytest tests evals -q -p no:cacheprovider
         env:

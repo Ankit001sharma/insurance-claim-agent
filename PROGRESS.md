@@ -670,7 +670,25 @@ Done when: the owner's approved batches are fixed, each with a test that failed 
 - Checked before pushing, in a clean checkout of the last commit with no .env and CI=true: ruff clean,
   382 passed / 14 skipped; with a local throwaway Postgres 390 passed / 6 skipped (the live tests); frontend
   install, types, lint and build pass.
-- Next: the owner pushes and checks the first run on GitHub (Actions tab).
+- Next: the owner pushes and checks the first run on GitHub (Actions tab). Done 23 Dec: green.
+
+## 23 Dec - Patient's name hidden everywhere in its case
+- New optional field patient_name (new case form, API, case facts panel). The document reader can propose it
+  from hospital papers (it sees only [PERSON_1] and quotes that; code puts the real words back).
+- privacy.known_names(...): inside a case's team run, drafts, advice and reply reading, the name as typed, in
+  Title Case and in CAPITALS, and each part of 3+ letters (not titles such as Mrs) are hidden in every model call,
+  with or without a label ("my husband Ramesh"). Not part of the case text; letter headers keep their
+  [POLICYHOLDER NAME] blank (the patient may not be the policyholder).
+- Tests: 389 passed / 14 skipped (tests/test_privacy.py +7; with known-name masking off, the 4 masking tests
+  fail). Ruff 0; frontend types regenerated, tsc and oxlint clean.
+- Next: CI check that frontend/src/api/schema.d.ts matches the backend; the owner's to-dos.
+
+## 23 Dec - CI checks the frontend's API types
+- scripts/api_types.py makes frontend/src/api/schema.d.ts from the backend code (no server; generator pinned at
+  openapi-typescript 7.13.0). `--check` fails when the committed file is out of date; CI runs it in the backend job.
+  `npm run api:types` now calls it (it used to need the API running on port 8000).
+- Checked: passes now; fails on a copy without the patient_name lines; passes in a clean checkout with no .env.
+- Next: the owner's to-dos (restore data/app, dev eval, tick the insurer-win candidates).
 
 ## Log
 - 14 Dec: first full run 79.2%. Fixes: required document citations, self-correction loop, stay hours by code.

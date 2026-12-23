@@ -10,7 +10,9 @@ text, so a quote the model copied with a placeholder in it still matches its sou
 
 What it finds: values after a label ("Patient name", "Policy No.", "DOB", "Address:"), after a title
 ("Mr.", "Smt.", "Dr."), and things with a fixed shape (phone, email, Aadhaar, PAN). What it does not:
-a name typed with no label or title ("my husband Ramesh"). Values that also appear in the knowledge base
+a name typed with no label or title ("my husband Ramesh"), unless it is the patient's name given on the case
+(`with known_names(case_input.get("patient_name")):`): that name and its parts are hidden wherever they
+appear. Values that also appear in the knowledge base
 (insurer helplines, Ombudsman office addresses, IRDAI officers) are public and are left as they are. Medical details are not hidden: the agents need
 them. So this lowers what the provider sees; it does not make it safe to send real papers to a provider that
 may train on them (docs/DEPLOY.md, "Before real users").
@@ -23,6 +25,8 @@ import functools
 import json
 import os
 import re
+from contextlib import contextmanager
+from contextvars import ContextVar
 
 KINDS = ("PERSON", "DOCTOR", "PHONE", "EMAIL", "ID_NUMBER", "DATE_OF_BIRTH", "ADDRESS")
 PLACEHOLDER = re.compile(r"\[(" + "|".join(KINDS) + r")_(\d+)\]")
@@ -60,6 +64,33 @@ _PATTERNS = [
     ("PERSON", re.compile(rf"(?<![A-Za-z])(?:{_PERSON_LABELS})[ \t]*(?:{_TITLES}[ \t]+)?(?P<v>{_NAME})")),
 ]
 MIN_NAME_PART = 4      # parts of a found name this long are hidden on their own too ("Dear Ms. Verma")
+MIN_KNOWN_PART = 3     # the same for a name the user gave: "Ram" too (it is known to be a name)
+TITLES = {"mr", "mrs", "ms", "miss", "shri", "sri", "smt", "kum", "kumari", "dr", "master", "baby", "late"}
+_known: ContextVar[tuple[str, ...]] = ContextVar("known_names", default=())
+
+
+@contextmanager
+def known_names(*names: str | None):
+    """Names the user gave (the patient's, on the case): hidden in every model call made inside, wherever they
+    appear, with or without a label. Nested: the outer names stay."""
+    clean = tuple(" ".join(n.split()) for n in names if n and n.strip() and '"' not in n and "\\" not in n)
+    token = _known.set(_known.get() + clean)
+    try:
+        yield
+    finally:
+        _known.reset(token)
+
+
+def active_names() -> tuple[str, ...]:
+    return _known.get()
+
+
+def _known_values(name: str) -> list[str]:
+    """The name as typed, in Title Case and in CAPITALS (papers print it either way), then its parts."""
+    forms = list(dict.fromkeys((name, name.title(), name.upper())))
+    parts = [p.strip(".,") for form in forms for p in form.split()]
+    return forms + [p for p in dict.fromkeys(parts)
+                    if len(p) >= MIN_KNOWN_PART and p.lower() not in STOP_WORDS | TITLES]
 
 
 def enabled() -> bool:
@@ -177,6 +208,9 @@ def mask_messages(messages: list[dict]) -> tuple[list[dict], Key]:
     texts = [(text, setter) for m in out if isinstance(m, dict) for text, setter in _texts(m)]
     for text, _ in texts:
         key.skip_numbers_in(text)
+    for name in _known.get():            # first, so the patient is [PERSON_1]
+        for value in _known_values(name):
+            key.add("PERSON", value)
     names, public = [], public_values()
     for text, _ in texts:
         for kind, value in find(text):

@@ -25,6 +25,7 @@ from backend.agents import (
 )
 from backend.core.citations import load_chunks
 from backend.core.llm import case_budget
+from backend.core.privacy import known_names
 from backend.core.tracing import (
     case_trace,
     content_on,
@@ -276,7 +277,7 @@ def run_streaming(case_input: dict, on_step=None, decide_fn=None, chat_fn=None, 
     Every model call of every agent counts towards one cap, MAX_COST_PER_CASE_USD (BudgetExceeded stops the case)."""
     graph = _graph(decide_fn, chat_fn, search_fn)
     case_id = case_input.get("id", "case")
-    with case_budget(), case_trace(case_id, system="team") as root:
+    with case_budget(), known_names(case_input.get("patient_name")), case_trace(case_id, system="team") as root:
         cf = {}
         for mode, chunk in graph.stream(start or new_case_file(case_id, case_input), {"recursion_limit": 30},
                                         stream_mode=["updates", "values"]):

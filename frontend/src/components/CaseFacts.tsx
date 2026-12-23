@@ -16,6 +16,7 @@ export function CaseFacts({ item }: { item: CaseDetail }) {
   const input = item.case_input as Record<string, unknown>
   const facts = (input.facts ?? {}) as Record<string, unknown>
   const rows: [string, string, string][] = [
+    ['patient_name', 'Patient (never shown to the AI model)', show('', input.patient_name)],
     ['insurer', 'Insurer', show('', input.insurer)],
     ['rejection_date', 'Rejection letter dated', showDate(item.rejection_date)],
     ['rejection_reason_as_written', 'Rejection reason', show('', input.rejection_reason_as_written)],

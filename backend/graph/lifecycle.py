@@ -32,6 +32,7 @@ from langgraph.types import Command, interrupt
 from backend.core import db
 from backend.core.clock import today
 from backend.core.config import flag
+from backend.core.privacy import known_names
 from backend.core.tracing import span
 from backend.graph.state import entry
 from backend.rules.deadlines import DRAFT_KINDS, validate_event
@@ -164,7 +165,7 @@ def _draft_node(draft_fn):
                 notes.append("The insurer has replied since the last version: take its reply into account.")
             note = " ".join(notes) or None
             try:
-                with span(f"draft {kind}", as_type="agent"):
+                with span(f"draft {kind}", as_type="agent"), known_names(rec["case_input"].get("patient_name")):
                     new = draft_fn(kind, _with_amount(rec), rec.get("full_assessment") or rec.get("assessment"),
                                    status, events=events, note=note, extra_texts=rec.get("documents") or None)
             except Exception as e:  # noqa: BLE001 - a failed call: retried on the next check
@@ -212,7 +213,7 @@ def _advise_node(advise_fn):
         if not status["actions"] or (rec.get("advice") or {}).get("for") == key:
             return {}
         try:
-            with span("advise", as_type="agent"):
+            with span("advise", as_type="agent"), known_names(rec["case_input"].get("patient_name")):
                 advice = advise_fn(status, rec.get("full_assessment") or rec.get("assessment"),
                                    reply_reading=rec.get("reply_reading"))
         except Exception as e:  # noqa: BLE001 - retried on the next pass
@@ -398,7 +399,8 @@ def propose_reply(case_id: str, reply_text: str, read_fn=None) -> dict:
     if not st["waiting"]:
         raise ValueError(f"Case '{case_id}' is closed.")
     case_input = graph().get_state(_config(case_id)).values["case_input"]
-    reading = read_fn(reply_text, case_input)
+    with known_names(case_input.get("patient_name")):
+        reading = read_fn(reply_text, case_input)
     after = record_event(case_id, {"kind": "document", "name": "insurer_reply", "text": reply_text,
                                    "reading": reading})
     if after["status"].get("last_error"):

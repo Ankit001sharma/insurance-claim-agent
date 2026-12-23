@@ -1271,6 +1271,11 @@ export interface components {
              * @description Shown in the cases list; made from insurer and diagnosis if left out
              */
             title?: string | null;
+            /**
+             * Patient Name
+             * @description Optional. Never shown to the AI model: hidden wherever it appears in the papers and text (backend/core/privacy.py), and not part of the case text the agents read
+             */
+            patient_name?: string | null;
             /** Insurer */
             insurer: string;
             /** Rejection Reason As Written */
