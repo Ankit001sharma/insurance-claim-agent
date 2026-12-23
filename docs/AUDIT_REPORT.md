@@ -216,6 +216,9 @@ Severity: **Medium** = wrong answers, wasted money or quota, or a real security 
 - What's wrong: `data/processed` is git-ignored, so on a fresh clone or in CI these tests skip and the run still looks green.
 - Fix: print a clear "N tests skipped: run scripts/ingest.py" line from `conftest.py`, or fail in CI when `CI=1` and the index is missing.
 - **Fixed (batch 1).** `conftest.py` prints a note naming the missing index files when tests were skipped, and exits with an error when `CI` is set.
+- **Follow-up (23 Dec).** CI now exists (`.github/workflows/tests.yml`), and the index is committed (owner's choice), so
+  CI runs every test that needs it. A clean checkout with no `.env` and `CI=true` gave the local result; with a throwaway
+  Postgres (as the workflow starts one) the 8 Postgres storage tests run too: 390 passed, 6 skipped (the `live` tests).
 
 **Planned, keep.** None of the code that looks unused is dead. The Postgres paths in `backend/core/db.py` and `backend/store.py` are used when `POSTGRES_URL` is set. `backend/agents/fake.py` serves `AGENTS_FAKE=1` and the replay scenarios. The judge-only eval path and `--judge-model` are used by the judge comparisons.
 

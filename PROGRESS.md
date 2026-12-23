@@ -661,6 +661,17 @@ Done when: the owner's approved batches are fixed, each with a test that failed 
 - Tests: 382 passed / 14 skipped (tests/test_privacy.py, 18). Ruff: 0.
 - Next: owner's to-dos above; a paid key before real users.
 
+## 23 Dec - Tests on GitHub (CI)
+- .github/workflows/tests.yml, on every push and pull request, no secrets: ruff (0.17.8, pinned: no config file,
+  so its built-in rules) and the offline tests on Python 3.12 (the container's), with a throwaway Postgres so the
+  8 storage tests run too; the frontend's types, lint and build on Node 24.
+- The search index (data/processed, 7.5 MB, public sources only) is now committed (owner's choice): CI fails when
+  it is missing (audit A6), and building it needs the API. Rebuild and commit it only after a source PDF changes.
+- Checked before pushing, in a clean checkout of the last commit with no .env and CI=true: ruff clean,
+  382 passed / 14 skipped; with a local throwaway Postgres 390 passed / 6 skipped (the live tests); frontend
+  install, types, lint and build pass.
+- Next: the owner pushes and checks the first run on GitHub (Actions tab).
+
 ## Log
 - 14 Dec: first full run 79.2%. Fixes: required document citations, self-correction loop, stay hours by code.
 - 11 Dec: repo created (github.com/Ankit001sharma/insurance-claim-agent). Source files renamed. Day 6 done.

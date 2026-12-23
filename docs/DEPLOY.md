@@ -19,8 +19,8 @@ Every command below is for **PowerShell**, run from the repository root.
 > is sent), and leave `TRACE_CONTENT` unset.
 
 What you need: the Google Cloud CLI (`gcloud`, already installed), a billing account, and the
-search index on disk (`data/processed/`, built by `python scripts/build_index.py`). The index is
-uploaded with the source; `.gcloudignore` makes sure of that and keeps `.env`, `data/app/` and
+search index (`data/processed/`, in git; rebuilt with `python scripts/build_index.py` only after a source
+PDF changes). The index is uploaded with the source; `.gcloudignore` makes sure of that and keeps `.env`, `data/app/` and
 `data/raw/` out of the upload.
 
 ## 0. Try the container locally (optional, needs Docker Desktop running)

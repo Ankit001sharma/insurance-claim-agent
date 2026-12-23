@@ -12,7 +12,8 @@ evals/runs/
 _to_delete/
 *.msix
 *.exe
-data/processed/
+# data/processed/ (the search index) is committed: CI and fresh clones need it. Not its partial file:
+data/processed/*.partial.json
 data/app/
 .vscode/
 
