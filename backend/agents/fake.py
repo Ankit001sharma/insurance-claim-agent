@@ -126,7 +126,7 @@ WHAT = {"send_complaint_to_insurer": "Send the approved complaint to the insurer
 def _advice(messages) -> dict:
     user = messages[1]["content"]
     block = user.split("Options open now (action - why - rule):\n", 1)[-1].split("\n\n", 1)[0]
-    actions = [(m.group(1), m.group(2)) for m in re.finditer(r"^- (\w+) - .* - (\w+)$", block, re.M)]
+    actions = [(m.group(1), m.group(2)) for m in re.finditer(r"^- (\w+) - .* - (\w+)$", block, re.MULTILINE)]
     has_shortfall = "{shortfall}" in user.rsplit("Placeholders you may use", 1)[-1]
     options = []
     for action, _ in actions:
@@ -140,7 +140,7 @@ def _advice(messages) -> dict:
             "recommendation": {"action": pick, "reasons": [{"text": "The rules allow it now.", "rule": rule}]}}
 
 
-_AMOUNT = re.compile(r"(?:\bRs\b\.?|\bINR\b|₹)\s*\d[\d,]*(?:\.\d{1,2})?(?:\s*/-)?", re.I)
+_AMOUNT = re.compile(r"(?:\bRs\b\.?|\bINR\b|₹)\s*\d[\d,]*(?:\.\d{1,2})?(?:\s*/-)?", re.IGNORECASE)
 
 
 def _reading(messages) -> dict:
@@ -167,7 +167,7 @@ def _reading(messages) -> dict:
     return out
 
 
-_PAPER = re.compile(r"<<< DOCUMENT (\d+) \((.*?)\), page \d+\n(.*?)\n>>>", re.S)
+_PAPER = re.compile(r"<<< DOCUMENT (\d+) \((.*?)\), page \d+\n(.*?)\n>>>", re.DOTALL)
 _LABELS = [   # field, the label printed before it, the words taken as its value
     ("admission_time", r"date (?:and|&) time of admission\s*:?", r"\S.*"),
     ("discharge_time", r"date (?:and|&) time of discharge\s*:?", r"\S.*"),
@@ -191,7 +191,7 @@ def _facts(messages) -> dict:
             if letter != field.startswith("rejection") and field != "amount_claimed_inr":
                 continue
             for line in text.splitlines():
-                m = re.search(rf"(?:^|\b){label}\s*({value})", line, re.I)
+                m = re.search(rf"(?:^|\b){label}\s*({value})", line, re.IGNORECASE)
                 if m:
                     out.append({"field": field, "document": int(number), "value": m.group(1), "quote": line})
                     if field != "diagnosis":         # provisional and final: show both, as papers often do

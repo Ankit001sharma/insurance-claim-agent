@@ -1,6 +1,7 @@
 """The judge's own model (MODEL_STRONG), switching models for an eval, and re-running only the judge on a
 saved team answer so two judges are compared on the same research and debate. No API calls."""
 import json
+from pathlib import Path
 from types import SimpleNamespace as NS
 
 import pytest
@@ -111,7 +112,7 @@ def test_eval_judge_system_reads_the_team_run_and_names_the_report(monkeypatch, 
     result = run_eval.run("judge-test-model", only=["HNR-001", "HNR-002", "HNR-003"],
                           system_fn=run_eval.judge_from(team_dir.with_suffix(".json")),
                           extra={"judge_inputs_from": "x.json"})
-    report = json.loads(open(result["report"], encoding="utf-8").read())
+    report = json.loads(Path(result["report"]).read_text(encoding="utf-8"))
     assert result["report"].endswith("-dev-judge-test-model.json") and report["judge_inputs_from"] == "x.json"
     assert seen == [("HNR-001", {"saved": True})]
     errors = {r["case"]: r["error"] for r in report["results"]}

@@ -579,6 +579,10 @@ on restart, so cases on the deployed demo are temporary until the Postgres step 
 ---
 
 ## After Day 25 (backlog, in priority order)
+**Launch blocker (audit D1):** before real patients' papers, the model must run on a paid key (or a provider that
+does not train on what it is sent). Personal details are already masked and traces hold no case text (21 Dec);
+the medical details still reach the provider. See docs/DEPLOY.md, "Privacy".
+
 1. ~~Postgres for the store and LangGraph checkpoints (Cloud SQL; `langgraph-checkpoint-postgres`),
    so deployed cases survive restarts.~~ Code done 17 Dec; creating the database is docs/DEPLOY.md step 7.
 2. ~~Document upload + extraction agent (rejection letter, discharge summary, bills → case facts,

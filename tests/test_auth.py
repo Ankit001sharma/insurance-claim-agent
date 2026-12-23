@@ -21,6 +21,7 @@ def protected(monkeypatch, tmp_path):
     monkeypatch.setenv("AGENTS_FAKE", "1")
     monkeypatch.setattr(store, "DB_PATH", tmp_path / "app.sqlite")
     monkeypatch.setattr(signin, "WRONG_PASSWORD_DELAY_SECONDS", 0)
+    monkeypatch.setattr(signin, "_failures", {})        # each test starts with no failed attempts
     return TestClient(main.app, base_url="https://testserver")
 
 
@@ -114,3 +115,86 @@ def test_serves_the_built_web_app(tmp_path):
     assert client.get("/api/health").json() == {"ok": True}
     assert client.get("/api/nothing-here").status_code == 404
     assert "not for the web" not in client.get("/..%2Fsecret.txt").text
+
+
+# ---------- audit B6: guessing the password is limited ----------
+RIGHT, WRONG = {"password": "correct horse"}, {"password": "wrong"}
+
+
+def _from(ip: str) -> dict:
+    """On Cloud Run, Google's front end adds the caller's address as the last X-Forwarded-For entry."""
+    return {"X-Forwarded-For": f"203.0.113.77, {ip}"}
+
+
+@pytest.fixture
+def on_cloud_run(protected, monkeypatch):
+    monkeypatch.setenv("K_SERVICE", "claim-fighter")
+    return protected
+
+
+def test_five_wrong_passwords_lock_that_client_out(on_cloud_run):
+    for _ in range(signin.MAX_FAILS_PER_CLIENT):
+        assert on_cloud_run.post("/api/login", json=WRONG, headers=_from("198.51.100.1")).status_code == 401
+    locked = on_cloud_run.post("/api/login", json=RIGHT, headers=_from("198.51.100.1"))
+    assert locked.status_code == 429 and int(locked.headers["retry-after"]) > 0   # even the right password
+    assert "set-cookie" not in locked.headers
+    assert on_cloud_run.post("/api/login", json=RIGHT, headers=_from("198.51.100.2")).status_code == 204
+
+
+def test_a_made_up_forwarded_for_entry_does_not_reset_the_count(on_cloud_run):
+    for n in range(signin.MAX_FAILS_PER_CLIENT):
+        headers = {"X-Forwarded-For": f"10.0.0.{n}, 198.51.100.1"}     # the caller types the first entry
+        on_cloud_run.post("/api/login", json=WRONG, headers=headers)
+    assert on_cloud_run.post("/api/login", json=RIGHT, headers=_from("198.51.100.1")).status_code == 429
+
+
+def test_forwarded_for_is_ignored_off_cloud_run(protected, monkeypatch):
+    """Without Google's front end anyone can type the header, so the connection's address counts."""
+    monkeypatch.delenv("K_SERVICE", raising=False)
+    for n in range(signin.MAX_FAILS_PER_CLIENT):
+        protected.post("/api/login", json=WRONG, headers=_from(f"198.51.100.{n}"))
+    assert protected.post("/api/login", json=RIGHT, headers=_from("198.51.100.99")).status_code == 429
+
+
+def test_many_wrong_passwords_from_many_clients_lock_everyone(on_cloud_run, monkeypatch):
+    monkeypatch.setattr(signin, "MAX_FAILS_TOTAL", 6)
+    for n in range(6):
+        on_cloud_run.post("/api/login", json=WRONG, headers=_from(f"198.51.100.{n}"))
+    assert on_cloud_run.post("/api/login", json=RIGHT, headers=_from("192.0.2.200")).status_code == 429
+
+
+def test_the_lock_ends_after_its_window(on_cloud_run, monkeypatch):
+    clock = [1_000_000.0]
+    monkeypatch.setattr(signin, "_now", lambda: clock[0])
+    for _ in range(signin.MAX_FAILS_PER_CLIENT):
+        on_cloud_run.post("/api/login", json=WRONG, headers=_from("198.51.100.1"))
+    assert on_cloud_run.post("/api/login", json=RIGHT, headers=_from("198.51.100.1")).status_code == 429
+    clock[0] += signin.CLIENT_WINDOW_SECONDS + 1
+    assert on_cloud_run.post("/api/login", json=RIGHT, headers=_from("198.51.100.1")).status_code == 204
+
+
+def test_signing_in_clears_that_clients_failures(on_cloud_run):
+    ip = _from("198.51.100.1")
+    for _ in range(signin.MAX_FAILS_PER_CLIENT - 1):
+        on_cloud_run.post("/api/login", json=WRONG, headers=ip)
+    assert on_cloud_run.post("/api/login", json=RIGHT, headers=ip).status_code == 204
+    for _ in range(signin.MAX_FAILS_PER_CLIENT - 1):
+        assert on_cloud_run.post("/api/login", json=WRONG, headers=ip).status_code == 401
+
+
+# ---------- audit B12: before sign-in, health says only what the sign-in page needs ----------
+PRIVATE_HEALTH = ("model_strong", "model_fast", "storage", "storage_temporary", "fake_agents",
+                  "simulated_today_allowed", "simulated_today_setting")
+
+
+def test_health_before_sign_in_names_no_models_or_storage(protected):
+    body = protected.get("/api/health").json()
+    assert body["ok"] is True and body["password_required"] is True and body["signed_in"] is False
+    assert all(body.get(k) is None for k in PRIVATE_HEALTH), {k: body.get(k) for k in PRIVATE_HEALTH}
+
+
+def test_health_after_sign_in_shows_the_settings(protected):
+    protected.post("/api/login", json=RIGHT)
+    body = protected.get("/api/health").json()
+    assert body["signed_in"] is True and body["model_fast"] and body["storage"] in ("sqlite", "postgres")
+    assert body["fake_agents"] is True

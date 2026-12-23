@@ -10,6 +10,14 @@ Every command below is for **PowerShell**, run from the repository root.
 > The Settings page says which one is in use. Use only synthetic test data there, and without
 > Postgres download any approved letter you want to keep.
 
+> **Privacy: test papers only, until the model is on a paid key.** Before each model call, code hides names,
+> phone numbers, email addresses, ID / policy / claim numbers, dates of birth and addresses
+> (`backend/core/privacy.py`). Langfuse gets no case text. The medical details still go to Gemini, and
+> on the free tier Google may use what it is sent to improve its products (check Google's current Gemini
+> API terms). A name typed without a label or title ("my husband Ramesh") is not caught either.
+> Before real patients' papers: use a paid Gemini key (or another provider that does not train on what it
+> is sent), and leave `TRACE_CONTENT` unset.
+
 What you need: the Google Cloud CLI (`gcloud`, already installed), a billing account, and the
 search index on disk (`data/processed/`, built by `python scripts/build_index.py`). The index is
 uploaded with the source; `.gcloudignore` makes sure of that and keeps `.env`, `data/app/` and
@@ -114,6 +122,11 @@ gcloud run deploy claim-fighter --image "${IMAGE}:v1" --region $REGION `
 Why these flags:
 - `--allow-unauthenticated`: browsers can reach the page; the app's own password protects every
   `/api` route (only `/api/health`, the sign-in and the reminder run, which checks its own token, are open).
+  Sign-in is rate-limited: 5 wrong passwords from one address lock it out for 15 minutes, and 50 in an hour
+  lock everyone out for the rest of that hour. The address is the last X-Forwarded-For entry, which Google's
+  front end adds. If you ever put a load balancer in front of Cloud Run, that entry becomes the balancer's
+  address, so change `_client` in backend/api/routes/signin.py first.
+- Leave `SIMULATED_TODAY` out of the service's settings: Cloud Run ignores it anyway (the app uses India's date).
 - `--max-instances 1`: one copy of the app. Assessments run one at a time, the free-tier model rate
   limits are per key, and SQLite has a single writer. Keep it at 1 with Postgres too: a copy that
   starts marks every unfinished assessment as failed.

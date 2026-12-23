@@ -200,8 +200,8 @@ def test_reply_is_proposed_not_recorded_and_later_drafts_can_quote_it():
     assert st["advice"]["seen_reading"] == reading
     d = st["drafts"]["ombudsman_complaint"]           # drafted before the reply, so re-drafted with it
     assert d["version"] == 2 and d["seen_texts"] == {"insurer_reply": REPLY}
-    assert drafted[-1] == ("ombudsman_complaint", "The insurer has replied since the last version: take its "
-                                                  "reply into account.")
+    assert drafted[-1] == ("ombudsman_complaint", ("The insurer has replied since the last version: take its "
+                                                   "reply into account."))
     lifecycle.check("C-1")
     assert lifecycle.status("C-1")["drafts"]["ombudsman_complaint"]["version"] == 2     # only once
 
@@ -216,6 +216,8 @@ def test_a_failed_draft_is_a_warning_and_is_retried():
         return fake_draft(kind, *args, **kwargs)
     lifecycle.use(_build(draft_fn=flaky))
     st = lifecycle.open_case("C-1", CASE, events=REJECTED)
-    assert st["drafts"] == {} and any("network down" in w["warning"] for w in st["status"]["warnings"])
+    assert st["drafts"] == {} and any(w["warning"] == "Could not draft the insurer complaint. It will be tried "
+                                      "again at the next check." for w in st["status"]["warnings"])
+    assert any(x.get("error") == "RuntimeError: network down" for x in st["log"])   # details in the case log
     st = lifecycle.check("C-1")
     assert st["drafts"]["insurer_complaint"]["version"] == 1

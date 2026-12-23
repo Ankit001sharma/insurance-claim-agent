@@ -16,6 +16,7 @@ export interface paths {
         /**
          * Login
          * @description Checks the password and sets the session cookie. With no password set there is nothing to do.
+         *     429 (with Retry-After) after too many wrong passwords.
          */
         post: operations["login_api_login_post"];
         delete?: never;
@@ -151,6 +152,7 @@ export interface paths {
         /**
          * Record Event
          * @description Record something that happened. A refused event comes back in `last_error` (HTTP 200).
+         *     Only real events: the lifecycle's internal messages (a pasted letter, a re-check) have their own routes.
          */
         post: operations["record_event_api_cases__case_id__events_post"];
         delete?: never;
@@ -307,7 +309,8 @@ export interface paths {
         };
         /**
          * Health
-         * @description Open to everyone: whether sign-in is needed, and the settings shown on the Settings page.
+         * @description Open to everyone: whether sign-in is needed. Only a signed-in user also gets the settings shown on the
+         *     Settings page (models, storage, fake agents, simulated date): nobody else needs them.
          */
         get: operations["health_api_health_get"];
         put?: never;
@@ -923,7 +926,8 @@ export interface components {
         };
         /**
          * EventIn
-         * @description Something that happened (kinds and their fields: GET /api/rules -> event_kinds).
+         * @description Something that happened (kinds and their fields: GET /api/rules -> event_kinds). Only these fields;
+         *     whether they fit the kind is checked by backend/rules/deadlines.py (refusals come back in last_error).
          * @example {
          *       "kind": "complaint_sent",
          *       "on": "2025-01-25"
@@ -954,8 +958,31 @@ export interface components {
              * @description Defaults to today
              */
             on?: string | null;
-        } & {
-            [key: string]: unknown;
+            /**
+             * Outcome
+             * @description insurer_reply and award_received
+             */
+            outcome?: string | null;
+            /**
+             * Amount Offered Inr
+             * @description insurer_reply: what the insurer offered
+             */
+            amount_offered_inr?: number | null;
+            /**
+             * Ombudsman Details Given
+             * @description insurer_reply: the letter gave them
+             */
+            ombudsman_details_given?: boolean | null;
+            /**
+             * Draft
+             * @description draft_approved and draft_revision_requested
+             */
+            draft?: ("insurer_complaint" | "ombudsman_complaint") | null;
+            /**
+             * Note
+             * @description draft_revision_requested: what to change
+             */
+            note?: string | null;
         };
         /** Evidence */
         Evidence: {
@@ -1060,32 +1087,18 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
-        /** Health */
+        /**
+         * Health
+         * @description Before sign-in only ok, today, password_required and signed_in are filled; the rest is null.
+         */
         Health: {
             /** Ok */
             ok: boolean;
-            /** Fake Agents */
-            fake_agents: boolean;
             /**
              * Today
              * Format: date
              */
             today: string;
-            /**
-             * Simulated Today Allowed
-             * @default false
-             */
-            simulated_today_allowed: boolean;
-            /**
-             * Model Strong
-             * @default
-             */
-            model_strong: string;
-            /**
-             * Model Fast
-             * @default
-             */
-            model_fast: string;
             /**
              * Password Required
              * @default false
@@ -1096,18 +1109,26 @@ export interface components {
              * @default true
              */
             signed_in: boolean;
+            /** Fake Agents */
+            fake_agents?: boolean | null;
+            /** Simulated Today Allowed */
+            simulated_today_allowed?: boolean | null;
             /**
-             * Storage
-             * @default sqlite
-             * @enum {string}
+             * Simulated Today Setting
+             * @description SIMULATED_TODAY from .env (local runs only): every date in the app is this one
              */
-            storage: "sqlite" | "postgres";
+            simulated_today_setting?: string | null;
+            /** Model Strong */
+            model_strong?: string | null;
+            /** Model Fast */
+            model_fast?: string | null;
+            /** Storage */
+            storage?: ("sqlite" | "postgres") | null;
             /**
              * Storage Temporary
              * @description True on Cloud Run without Postgres: cases are lost when it restarts.
-             * @default false
              */
-            storage_temporary: boolean;
+            storage_temporary?: boolean | null;
         };
         /**
          * Lifecycle

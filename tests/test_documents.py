@@ -255,7 +255,7 @@ def test_sources_are_kept_only_while_they_match_the_form(papers):
 
 # ---------- through the API ----------
 pytest.importorskip("fastapi")
-from tests.test_api import CASE, _events, client  # noqa: E402,F401
+from tests.test_api import CASE, _events, client  # noqa: F401
 
 
 def test_from_upload_to_a_case_that_shows_its_sources(client):  # noqa: F811

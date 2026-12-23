@@ -63,7 +63,7 @@ def _picture(data: bytes):
         return None
     except CannotRead:
         raise
-    except Exception as e:  # noqa: BLE001 - a damaged file can fail anywhere
+    except Exception as e:
         raise CannotRead("This picture could not be opened. It may be damaged.") from e
 
 
@@ -83,7 +83,7 @@ def _pdf_texts(data: bytes) -> list[tuple[str, bool]]:
         return out
     except CannotRead:
         raise
-    except Exception as e:  # noqa: BLE001 - a damaged file can fail anywhere inside pypdf
+    except Exception as e:
         raise CannotRead("This PDF could not be opened. It may be damaged.") from e
 
 
@@ -125,5 +125,5 @@ def read_file(data: bytes) -> dict:
 def _page_picture(data: bytes, number: int):
     try:
         return ocr.pdf_page(data, number)
-    except Exception as e:  # noqa: BLE001 - pypdf opened it but the renderer cannot
+    except Exception as e:
         raise CannotRead(f"Page {number} of this PDF could not be opened. It may be damaged.") from e

@@ -281,6 +281,11 @@ def validate_event(event: dict, events: list[dict], today: date) -> list[str]:
         problems.append(f"'{kind}' on {on} is before '{rule['needs']}' on {done[rule['needs']]}.")
     if "rejection_received" in done and on < done["rejection_received"]:
         problems.append(f"{on} is before the rejection ({done['rejection_received']}).")
+    if kind == "rejection_received":            # recorded late: it must still come before everything else
+        earlier = sorted((d, k) for k, d in done.items() if d < on)
+        if earlier:
+            problems.append(f"The rejection on {on} is after '{earlier[0][1]}' on {earlier[0][0]}: "
+                            "the rejection comes first.")
     if rule.get("outcomes") and event.get("outcome") not in rule["outcomes"]:
         problems.append(f"'{kind}' needs an outcome: {', '.join(rule['outcomes'])}.")
     offered = event.get("amount_offered_inr")

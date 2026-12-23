@@ -17,7 +17,7 @@ from pathlib import Path
 from backend.agents.single_agent import render_case
 from backend.core.citations import verify
 from backend.core.llm import CostTracker, chat
-from backend.core.text import format_inr, norm
+from backend.core.text import evidence_block, format_inr, norm
 from backend.rules.parse import parse_amounts, parse_date
 
 PROMPT_FILE = Path(__file__).parent / "prompts" / "reply_reader.md"
@@ -43,7 +43,7 @@ TOOLS = [{"type": "function", "function": {
 def _ask(reply_text: str, case_text: str, chat_fn, tracker) -> dict:
     messages = [{"role": "system", "content": PROMPT_FILE.read_text(encoding="utf-8")},
                 {"role": "user", "content": f"The case (before this reply):\n{case_text}\n\n"
-                                            f"The insurer's reply letter:\n<<<\n{reply_text}\n>>>"}]
+                                            f"The insurer's reply letter:\n{evidence_block(reply_text)}"}]
     for _ in range(2):
         msg = chat_fn(messages, tools=TOOLS, tier="fast", tracker=tracker)
         call = next((tc for tc in getattr(msg, "tool_calls", None) or [] if tc.function.name == "submit_reading"), None)

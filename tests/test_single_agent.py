@@ -44,7 +44,7 @@ def test_valid_answer_is_accepted_with_verified_citations():
     inp = _case("HNR-003")
     good = [{"ground": "active_treatment_given",
              "citation": {"source": "case", "quote": "Treatment given: " + inp["facts"]["treatment_given"]}}]
-    fake, calls = _fake([_search(1), _submit(2, good, [RULE])])
+    fake, _calls = _fake([_search(1), _submit(2, good, [RULE])])
     out = run(inp, chat_fn=fake, search_fn=lambda q, k, kinds=None: [HIT])
     assert out["decision"] == "contest" and out["resubmits"] == 0 and not out["unresolved_problems"]
     assert out["rules"][0]["citation"]["verified"] and out["rules"][0]["citation"]["page"] == 4

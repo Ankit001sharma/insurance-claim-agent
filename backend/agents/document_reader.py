@@ -98,7 +98,7 @@ def _words_in(value: str, quote: str) -> str | None:
     if not value.split():
         return None
     words = r"\s+".join(re.escape(w) for w in value.split())
-    m = re.search(rf"(?<!\w)(?<!\d[,./:-]){words}(?!\w)(?![,./:-]\d)", quote, re.I)
+    m = re.search(rf"(?<!\w)(?<!\d[,./:-]){words}(?!\w)(?![,./:-]\d)", quote, re.IGNORECASE)
     return " ".join(m.group(0).split()) if m else None
 
 

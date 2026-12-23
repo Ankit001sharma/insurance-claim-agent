@@ -6,7 +6,7 @@ services:
       POSTGRES_PASSWORD: claims
       POSTGRES_DB: claims
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"      # this computer only, not the network you are on
     volumes:
       - pgdata:/var/lib/postgresql/data
 volumes:

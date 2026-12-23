@@ -6,7 +6,9 @@ When it finishes, the case is opened in the lifecycle (deadlines, drafts, advice
 answer, so the team is not run twice. AGENTS_FAKE=1: canned answer and fake steps, no model calls.
 """
 import contextvars
+import sys
 import time
+import traceback
 from concurrent.futures import Future, ThreadPoolExecutor
 
 from backend import store
@@ -61,4 +63,22 @@ def run_assessment(case_id: str) -> None:
         store.add_progress(case_id, "case_manager", "assessment finished; deadlines and next steps worked out")
         store.set_job(case_id, "done")
     except Exception as e:  # noqa: BLE001 - any failure is shown to the user, who can retry
-        store.set_job(case_id, "failed", f"{type(e).__name__}: {e}")
+        print(f"[jobs] assessment of {case_id} failed:", file=sys.stderr)
+        traceback.print_exc(file=sys.stderr)
+        store.set_job(case_id, "failed", failure_message(e))
+
+
+def failure_message(e: Exception) -> str:
+    """What the user sees: plain words, no provider URLs or error dumps (those go to the server log)."""
+    from litellm.exceptions import RateLimitError
+
+    from backend.core.llm import BudgetExceeded
+    if isinstance(e, BudgetExceeded):
+        return ("The assessment stopped at this case's spending cap (MAX_COST_PER_CASE_USD). "
+                "Raise the cap, or retry later.")
+    if isinstance(e, RateLimitError):
+        if "per day" in str(e).lower():
+            return "The model's daily quota is used up. Retry tomorrow."
+        return "The model is busy (rate limit). Retry in a few minutes."
+    return (f"The assessment failed ({type(e).__name__}). Retry; if it fails again, "
+            "the server log has the details.")

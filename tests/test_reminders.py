@@ -2,6 +2,7 @@
 A fake SMTP server stands in for Gmail: no email is sent and no model is called."""
 import smtplib
 from datetime import date
+from typing import ClassVar
 
 import pytest
 
@@ -9,10 +10,15 @@ from backend import store
 from backend.api.routes import reminders as reminder_routes
 from backend.notify import mail, reminders
 from backend.rules import reminders as rules
-from tests.test_api import CASE, _create, client  # noqa: F401 - client is a fixture
+from tests.test_api import _create, make_client
 
 TOKEN = "t" * 40
 RUN = "/api/reminders/run"
+
+
+@pytest.fixture
+def client(monkeypatch, tmp_path):
+    yield from make_client(monkeypatch, tmp_path)
 
 
 def _deadline(**kw) -> dict:
@@ -109,8 +115,8 @@ def test_no_sending_on_a_simulated_date(monkeypatch, tmp_path):
 
 # ---------- sending, through a fake SMTP server ----------
 class FakeSMTP:
-    sent: list = []
-    logins: list = []
+    sent: ClassVar[list] = []
+    logins: ClassVar[list] = []
     fail: str | None = None
 
     def __init__(self, host, port, timeout):

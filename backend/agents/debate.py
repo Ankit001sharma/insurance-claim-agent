@@ -39,11 +39,6 @@ SIDES = {
 }
 
 
-def _verify(citation, case_text: str, chunks: dict) -> dict | None:
-    """Kept for older callers and tests; the check lives in backend.core.citations."""
-    return verify(citation, case_text, chunks)
-
-
 def _cite_schema():
     return {"type": "object", "properties": {"source": {"type": "string"}, "chunk_id": {"type": "string"},
                                              "quote": {"type": "string"}}, "required": ["quote"]}
@@ -86,7 +81,7 @@ def argue(side: str, case_text: str, briefing: str, known_chunks: dict | None = 
                       tools, "submit_argument", chat_fn, tracker)
     points, dropped = [], 0
     for p in args.get("points") if isinstance(args.get("points"), list) else []:
-        cit = _verify(p.get("citation"), case_text, chunks) if isinstance(p, dict) else None
+        cit = verify(p.get("citation"), case_text, chunks) if isinstance(p, dict) else None
         if not cit or p.get("ground") not in cfg["grounds"]:
             dropped += 1
             continue
@@ -123,7 +118,7 @@ def rebut(side: str, case_text: str, opponent_points: list[dict], known_chunks: 
                 or a["to"] in concedes:
             continue
         cited = a.get("citation")
-        cit = _verify(cited, case_text, chunks) if cited else None
+        cit = verify(cited, case_text, chunks) if cited else None
         answers.append({"to": a["to"], "response": str(a.get("response", ""))[:500], "citation": cit,
                         "unsupported_quote": bool(cited) and not cit})
     return {"side": side, "answers": answers, "concedes": concedes, "cost_usd": round(tracker.spent_usd, 5)}

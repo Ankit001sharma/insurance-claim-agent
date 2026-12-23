@@ -32,6 +32,11 @@ CASE = {
 
 @pytest.fixture
 def client(monkeypatch, tmp_path):
+    yield from make_client(monkeypatch, tmp_path)
+
+
+def make_client(monkeypatch, tmp_path):
+    """The API with fake agents and a temporary store (other test files build their `client` fixture with it)."""
     monkeypatch.setenv("AGENTS_FAKE", "1")
     monkeypatch.setenv("ALLOW_SIMULATED_TODAY", "1")
     monkeypatch.setenv("TRACING", "off")
@@ -168,8 +173,9 @@ def test_failed_assessment_can_be_retried(client, monkeypatch):
         return real(case_input, decision)
     monkeypatch.setattr(fake, "canned_assessment", flaky)
     case_id = client.post("/api/cases", json=CASE).json()["id"]
-    assert _events(client, case_id)[-1] == ("failed", {"job_status": "failed",
-                                                       "error": "RuntimeError: model unavailable"})
+    # plain words on screen (audit B11); the exception's own text goes to the server log
+    assert _events(client, case_id)[-1] == ("failed", {"job_status": "failed", "error": (
+        "The assessment failed (RuntimeError). Retry; if it fails again, the server log has the details.")})
     assert client.get(f"/api/cases/{case_id}").json()["lifecycle"] is None
     broken[0] = False
     assert client.post(f"/api/cases/{case_id}/retry").status_code == 200

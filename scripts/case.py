@@ -18,6 +18,7 @@ Cases (and their drafts) are saved in data/app/cases.sqlite, which git ignores.
 """
 import argparse
 import json
+from pathlib import Path
 
 from backend.core.clock import set_today
 from backend.core.text import format_inr
@@ -175,7 +176,7 @@ def main() -> None:
             case_input = system_input(case)
             amount = a.amount or case.get("facts", {}).get("amount_claimed_inr")
         else:
-            case_input = json.loads(open(a.input, encoding="utf-8").read())
+            case_input = json.loads(Path(a.input).read_text(encoding="utf-8"))
             amount = a.amount or case_input.get("facts", {}).get("amount_claimed_inr")
         assessment = _assessment_from_run(a.from_run, a.eval_case) if a.from_run and a.eval_case else None
         _show(lifecycle.open_case(a.case_id, case_input, claim_amount_inr=amount, assessment=assessment))
@@ -185,7 +186,7 @@ def main() -> None:
             ev["ombudsman_details_given"] = not a.no_ombudsman_details
         _show(lifecycle.record_event(a.case_id, ev))
     elif a.cmd == "reply":
-        text = open(a.file, encoding="utf-8").read()
+        text = Path(a.file).read_text(encoding="utf-8")
         _show_reading(a.case_id, lifecycle.propose_reply(a.case_id, text))
     elif a.cmd == "status":
         _show(lifecycle.status(a.case_id))

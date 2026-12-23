@@ -1,8 +1,8 @@
 """Run with: python -m pytest evals -q"""
+from backend.core.vocab import ALL_GROUNDS, RULES
 from evals.cases import load_cases, system_input
 from evals.run_eval import run
 from evals.scorer import check_citation, score_case
-from backend.core.vocab import ALL_GROUNDS, RULES
 
 
 def test_expected_answers_use_known_terms():

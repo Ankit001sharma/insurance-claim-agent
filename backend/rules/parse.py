@@ -11,6 +11,8 @@ Indian letters write numeric dates day first: 03/01/2025 is 3 January 2025.
 import re
 from datetime import date, time
 
+from backend.core.clock import today
+
 _MONTHS = {m: i for i, m in enumerate(
     ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"], 1)}
 _MONTH = r"(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?"
@@ -25,7 +27,7 @@ _DATE_PATTERNS = [   # (regex, order of the groups: d=day, m=month, y=year)
 def date_text(text: str | None) -> str | None:
     """The words parse_date reads its date from, exactly as written (None if there are none)."""
     for pattern, _ in _DATE_PATTERNS:
-        m = re.search(pattern, text or "", re.I)
+        m = re.search(pattern, text or "", re.IGNORECASE)
         if m:
             return m.group(0)
     return None
@@ -34,12 +36,14 @@ def date_text(text: str | None) -> str | None:
 def parse_date(text: str | None) -> date | None:
     """The first clear date in the text, or None."""
     for pattern, order in _DATE_PATTERNS:
-        m = re.search(pattern, text or "", re.I)
+        m = re.search(pattern, text or "", re.IGNORECASE)
         if not m:
             continue
         parts = dict(zip(order.replace("M", "m"), m.groups()))
         month = _MONTHS[parts["m"][:3].lower()] if not parts["m"].isdigit() else int(parts["m"])
-        year = int(parts["y"]) + (2000 if len(parts["y"]) == 2 else 0)
+        year = int(parts["y"])
+        if len(parts["y"]) == 2:                 # "05/02/99": 1999, not 2099; "05/02/25": 2025
+            year += 2000 if 2000 + year <= today().year + 1 else 1900
         try:
             return date(year, month, int(parts["d"]))
         except ValueError:
@@ -56,7 +60,7 @@ def parse_amounts(text: str | None) -> list[float]:
     patterns = [rf"(?:\brs\b\.?|\binr\b|₹|\brupees\b)\s*{_NUMBER}(\s*lakhs?)?",
                 rf"\b{_NUMBER}(\s*lakhs?)?\s*(?:/-|\brupees\b)"]
     for pattern in patterns:
-        for m in re.finditer(pattern, text, re.I):
+        for m in re.finditer(pattern, text, re.IGNORECASE):
             whole, paise, lakh = m.group(1), m.group(2), m.group(3)
             value = float(whole.replace(",", "") + (f".{paise}" if paise else ""))
             found.append((m.start(), value * 100_000 if lakh else value))
@@ -80,7 +84,7 @@ def parse_time(text: str | None) -> time | None:
     if written:
         text = text.replace(written, " ")
     found = []
-    for m in re.finditer(r"(?<![\d:.])(\d{1,2})(?:([:.]?)(\d{2}))?(?::\d{2})?\s*(a\.?m\b|p\.?m\b|hrs\b|hours\b)?", text, re.I):
+    for m in re.finditer(r"(?<![\d:.])(\d{1,2})(?:([:.]?)(\d{2}))?(?::\d{2})?\s*(a\.?m\b|p\.?m\b|hrs\b|hours\b)?", text, re.IGNORECASE):
         hour, sep, minute, suffix = int(m.group(1)), m.group(2), m.group(3), (m.group(4) or "").lower()
         half = suffix[:1] if suffix[:1] in ("a", "p") else ""
         if not (half or (minute and (sep == ":" or suffix))):
@@ -97,5 +101,5 @@ def parse_time(text: str | None) -> time | None:
 
 def parse_hours(text: str | None) -> float | None:
     """A length of time written in hours ("36 hours", "22.5 hrs"). None if there is not exactly one."""
-    found = re.findall(r"(?<![\d:.])(\d{1,4}(?:\.\d+)?)\s*(?:hours?|hrs?)\b", text or "", re.I)
+    found = re.findall(r"(?<![\d:.])(\d{1,4}(?:\.\d+)?)\s*(?:hours?|hrs?)\b", text or "", re.IGNORECASE)
     return float(found[0]) if len(found) == 1 else None

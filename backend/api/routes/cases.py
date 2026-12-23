@@ -8,10 +8,23 @@ from fastapi.responses import StreamingResponse
 from backend import store
 from backend.agents.document_reader import check_sources
 from backend.api import jobs, views
-from backend.api.schemas import (CaseDetail, CaseSummary, Created, Draft, DraftKind, EventIn, Lifecycle, NewCase,
-                                 ProgressRow, ReplyIn, ReplyReading, RevisionIn)
+from backend.api.schemas import (
+    CaseDetail,
+    CaseSummary,
+    Created,
+    Draft,
+    DraftKind,
+    EventIn,
+    Lifecycle,
+    NewCase,
+    ProgressRow,
+    ReplyIn,
+    ReplyReading,
+    RevisionIn,
+)
 from backend.core.clock import today
 from backend.graph import lifecycle
+from backend.rules.deadlines import EVENT_KINDS
 
 router = APIRouter(prefix="/api/cases", tags=["cases"])
 POLL_SECONDS = 0.25
@@ -120,9 +133,12 @@ def retry(case_id: str) -> dict:
 
 @router.post("/{case_id}/events", response_model=Lifecycle)
 def record_event(case_id: str, body: EventIn) -> dict:
-    """Record something that happened. A refused event comes back in `last_error` (HTTP 200)."""
+    """Record something that happened. A refused event comes back in `last_error` (HTTP 200).
+    Only real events: the lifecycle's internal messages (a pasted letter, a re-check) have their own routes."""
     _open(case_id)
-    event = body.model_dump(mode="json")
+    if body.kind not in EVENT_KINDS:
+        raise HTTPException(422, f"Unknown event '{body.kind}'. Use one of: {', '.join(EVENT_KINDS)}.")
+    event = body.model_dump(mode="json", exclude_none=True)
     event["on"] = event.get("on") or today().isoformat()
     lifecycle.record_event(case_id, event)
     return _state(case_id)

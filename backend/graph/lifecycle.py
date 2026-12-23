@@ -20,6 +20,9 @@ the Ombudsman passes an award), or just re-checked as the calendar moves on.
 """
 import operator
 import sqlite3
+import sys
+import threading
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Annotated, TypedDict
 
@@ -31,7 +34,8 @@ from backend.core.clock import today
 from backend.core.config import flag
 from backend.core.tracing import span
 from backend.graph.state import entry
-from backend.rules.deadlines import DRAFT_KINDS, assess as assess_deadlines, validate_event
+from backend.rules.deadlines import DRAFT_KINDS, validate_event
+from backend.rules.deadlines import assess as assess_deadlines
 
 DB_PATH = Path(__file__).resolve().parents[2] / "data" / "app" / "cases.sqlite"
 CLOSED = ("closed_paid", "closed_award_dismissed", "closed_by_user")
@@ -40,6 +44,27 @@ DRAFT_FOR = {"send_complaint_to_insurer": "insurer_complaint", "file_with_ombuds
 DONE_BY = {"insurer_complaint": "complaint_sent", "ombudsman_complaint": "ombudsman_filed"}
 DOCUMENTS = ("insurer_reply",)
 STALE_AFTER = {"ombudsman_complaint": ("insurer_reply",)}   # re-draft (if not filed) once these happen
+LOG_LIMIT = 200          # log entries kept per case: every re-check adds one, and every step saves the whole state
+
+
+def _recent(old: list[dict], new: list[dict]) -> list[dict]:
+    """The log's reducer: append, then keep the last LOG_LIMIT entries."""
+    return (old + new)[-LOG_LIMIT:]
+
+
+# One change to a case at a time (a double click must not resume the same pause twice). In-process locks are
+# enough while Cloud Run runs one instance (--max-instances 1, docs/DEPLOY.md); more instances would also
+# need a database lock.
+_LOCKS: dict[str, threading.RLock] = {}
+_LOCKS_GUARD = threading.Lock()
+
+
+@contextmanager
+def _case_lock(case_id: str):
+    with _LOCKS_GUARD:
+        lock = _LOCKS.setdefault(case_id, threading.RLock())
+    with lock:
+        yield
 
 
 class CaseRecord(TypedDict, total=False):
@@ -55,7 +80,12 @@ class CaseRecord(TypedDict, total=False):
     events: Annotated[list[dict], operator.add]    # dated things that happened, in the order recorded
     status: dict                                   # deadlines, actions, warnings (worked out by code)
     last_error: list[str]                          # why the last event was refused, if it was
-    log: Annotated[list[dict], operator.add]
+    log: Annotated[list[dict], _recent]            # what happened, most recent LOG_LIMIT entries
+
+
+def _error_text(e: Exception) -> str:
+    """For the case log and the server log, not for the user's screen."""
+    return f"{type(e).__name__}: {e}"[:300]
 
 
 def _full(answer: dict) -> dict:
@@ -137,10 +167,11 @@ def _draft_node(draft_fn):
                 with span(f"draft {kind}", as_type="agent"):
                     new = draft_fn(kind, _with_amount(rec), rec.get("full_assessment") or rec.get("assessment"),
                                    status, events=events, note=note, extra_texts=rec.get("documents") or None)
-            except Exception as e:                                 # a failed call: retried on the next check
-                status["warnings"].append({"warning": f"Could not draft the {kind.replace('_', ' ')}: {e}",
-                                           "rule": None})
-                log += entry("draft", f"{kind} failed", error=str(e)[:300])
+            except Exception as e:  # noqa: BLE001 - a failed call: retried on the next check
+                status["warnings"].append({"warning": f"Could not draft the {kind.replace('_', ' ')}. "
+                                                      "It will be tried again at the next check.", "rule": None})
+                log += entry("draft", f"{kind} failed", error=_error_text(e))
+                print(f"[lifecycle] draft {kind} failed: {_error_text(e)}", file=sys.stderr)
                 continue
             if new.get("refused"):
                 status["warnings"].append({"warning": new["refused"], "rule": None})
@@ -184,9 +215,11 @@ def _advise_node(advise_fn):
             with span("advise", as_type="agent"):
                 advice = advise_fn(status, rec.get("full_assessment") or rec.get("assessment"),
                                    reply_reading=rec.get("reply_reading"))
-        except Exception as e:                                     # retried on the next pass
-            warnings = status["warnings"] + [{"warning": f"Could not prepare advice: {e}", "rule": None}]
-            return {"status": {**status, "warnings": warnings}, "log": entry("advise", "failed", error=str(e)[:300])}
+        except Exception as e:  # noqa: BLE001 - retried on the next pass
+            warnings = status["warnings"] + [{"warning": "Could not prepare advice. It will be tried again at "
+                                                         "the next check.", "rule": None}]
+            print(f"[lifecycle] advice failed: {_error_text(e)}", file=sys.stderr)
+            return {"status": {**status, "warnings": warnings}, "log": entry("advise", "failed", error=_error_text(e))}
         return {"advice": {**advice, "stage": status["stage"], "for": key},
                 "log": entry("advise", f"advice for {status['stage']}",
                              recommends=(advice.get("recommendation") or {}).get("action"),
@@ -318,30 +351,34 @@ def status(case_id: str) -> dict:
 def open_case(case_id: str, case_input: dict, claim_amount_inr: float | None = None,
               events: list[dict] | None = None, assessment: dict | None = None) -> dict:
     """Start a case. assessment: reuse an existing (full) answer instead of running the team."""
-    if graph().get_state(_config(case_id)).values:
-        raise ValueError(f"Case '{case_id}' already exists.")
-    start = {"case_id": case_id, "case_input": case_input, "claim_amount_inr": claim_amount_inr,
-             "events": [], "log": []}
-    if assessment:
-        start["assessment"] = {k: assessment.get(k) for k in KEEP}
-        start["full_assessment"] = _full(assessment)
-    graph().invoke(start, _config(case_id))
-    for e in events or []:
-        record_event(case_id, e)
-    return status(case_id)
+    with _case_lock(case_id):
+        if graph().get_state(_config(case_id)).values:
+            raise ValueError(f"Case '{case_id}' already exists.")
+        start = {"case_id": case_id, "case_input": case_input, "claim_amount_inr": claim_amount_inr,
+                 "events": [], "log": []}
+        if assessment:
+            start["assessment"] = {k: assessment.get(k) for k in KEEP}
+            start["full_assessment"] = _full(assessment)
+        graph().invoke(start, _config(case_id))
+        for e in events or []:
+            record_event(case_id, e)
+        return status(case_id)
 
 
 def forget(case_id: str) -> None:
     """Delete everything saved about a case. Only for one that was never fully opened (backend/api/jobs.py)."""
-    graph().checkpointer.delete_thread(case_id)
+    with _case_lock(case_id):
+        graph().checkpointer.delete_thread(case_id)
 
 
 def record_event(case_id: str, event: dict) -> dict:
-    """Resume a waiting case with something that happened. Refused events come back in last_error."""
-    if not status(case_id)["waiting"]:
-        raise ValueError(f"Case '{case_id}' is closed.")
-    graph().invoke(Command(resume=event), _config(case_id))
-    return status(case_id)
+    """Resume a waiting case with something that happened. Refused events come back in last_error.
+    One at a time per case: a second request waits, then sees what the first one recorded."""
+    with _case_lock(case_id):
+        if not status(case_id)["waiting"]:
+            raise ValueError(f"Case '{case_id}' is closed.")
+        graph().invoke(Command(resume=event), _config(case_id))
+        return status(case_id)
 
 
 def check(case_id: str) -> dict:

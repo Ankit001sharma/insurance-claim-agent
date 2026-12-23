@@ -19,7 +19,7 @@ from backend.agents.single_agent import render_case
 from backend.core.citations import load_chunks, verify
 from backend.core.clock import today
 from backend.core.llm import CostTracker, chat
-from backend.core.text import format_date, format_inr, norm
+from backend.core.text import evidence_block, format_date, format_inr, norm
 from backend.core.vocab import ALL_GROUNDS, PATIENT_GROUNDS, RULES
 from backend.rules.deadlines import DRAFT_KINDS
 from backend.rules.stay import stay_facts
@@ -68,7 +68,7 @@ NUMBER_PATTERNS = [
     (r"\b(?:lakhs?|crores?)\b", "an amount"),
 ]
 # A year that is part of a law's name ("Insurance Ombudsman Rules, 2017") is not a date.
-_LAW_YEAR = re.compile(r"\b(?:rules|regulations|act|circular)\s*,?\s*(?:19|20)\d{2}\b", re.I)
+_LAW_YEAR = re.compile(r"\b(?:rules|regulations|act|circular)\s*,?\s*(?:19|20)\d{2}\b", re.IGNORECASE)
 _QUOTED = re.compile(r"\"([^\"]*)\"|“([^”]*)”")
 
 TOOLS = [{"type": "function", "function": {
@@ -125,7 +125,7 @@ def number_problems(text: str) -> list[str]:
     """Dates or amounts typed by the model (outside quotes). They must come from placeholders."""
     plain, found = _outside_quotes(text), []
     for pattern, what in NUMBER_PATTERNS:
-        for m in re.finditer(pattern, plain, re.I):
+        for m in re.finditer(pattern, plain, re.IGNORECASE):
             found.append(f"'{m.group(0).strip()}' looks like {what}: use a placeholder such as "
                          + ("{rejection_date}" if what != "an amount" else "{amount_claimed}")
                          + " instead of typing it")
@@ -237,8 +237,8 @@ def _brief(kind, case_text, assessment, chunks, deadline_status, events, values,
         return None if not v else (f"(case) \"{v['quote']}\"" if v.get("source") == "case"
                                    else f"({v['chunk_id']}) \"{v['quote']}\"")
     parts = [f"Case:\n{case_text}",
-             f"Team's assessment: {assessment.get('decision')} (confidence {assessment.get('confidence') or '?'})\n"
-             f"Summary: {assessment.get('summary') or ''}"]
+             (f"Team's assessment: {assessment.get('decision')} (confidence {assessment.get('confidence') or '?'})\n"
+              f"Summary: {assessment.get('summary') or ''}")]
     lines = []
     for i, g in enumerate(assessment.get("grounds") or [], 1):
         c = cite(g.get("citation"))
@@ -282,10 +282,10 @@ def _brief(kind, case_text, assessment, chunks, deadline_status, events, values,
     if patient_side.get("weakness"):
         parts.append(f"Best argument against the policyholder (deal with it honestly): {patient_side['weakness']}")
     parts.append("Passages you may cite (chunk_id | document | page):\n" + "\n".join(
-        f"[{cid}] {c.get('doc_title')} p.{c.get('page')}: {c['text'][:900]}" for cid, c in chunks.items()))
+        f"[{cid}] {c.get('doc_title')} p.{c.get('page')}: {c['text']}" for cid, c in chunks.items()))
     for name, text in (extra or {}).items():
         parts.append(f"The {name.replace('_', ' ')} letter (cite as {{\"source\": \"{name}\", \"quote\": \"...\"}}):"
-                     f"\n<<<\n{text[:4000]}\n>>>")
+                     f"\n{evidence_block(text[:4000])}")
     happened = ", ".join(e["kind"] for e in events) or "nothing recorded yet"
     stage = (deadline_status or {}).get("stage") or "?"
     parts.append(f"Where the case stands: stage {stage}; recorded so far: {happened}.")

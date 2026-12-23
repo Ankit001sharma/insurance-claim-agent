@@ -5,9 +5,9 @@ from types import SimpleNamespace as NS
 
 import pytest
 
-import backend.core.llm as llm
 import backend.knowledge.search as search_mod
 from backend.agents.single_agent import _items, validate
+from backend.core import llm
 from backend.rules.stay import stay_facts
 from evals.cases import load_cases, system_input
 
@@ -57,7 +57,7 @@ def test_rate_limit_waits_then_retries_same_model(monkeypatch):
 
 # ---------- A2: --resume re-runs cases that failed, reuses cases that finished ----------
 def test_resume_retries_failed_cases(monkeypatch, tmp_path):
-    import evals.run_eval as run_eval
+    from evals import run_eval
     attempts = {}
 
     def flaky(inp):
@@ -159,7 +159,7 @@ def test_index_built_by_other_model_is_not_used(monkeypatch, tmp_path):
 
 # ---------- runner stops early when the API cannot be reached ----------
 def test_runner_stops_after_repeated_network_errors(monkeypatch, tmp_path):
-    import evals.run_eval as run_eval
+    from evals import run_eval
     tried = []
 
     def offline(inp):

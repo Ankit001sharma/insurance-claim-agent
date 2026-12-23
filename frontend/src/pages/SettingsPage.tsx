@@ -47,9 +47,11 @@ export function SettingsPage() {
             </SettingsRow>
             <SettingsRow term="Today, as the app sees it">{showDate(h.today)}</SettingsRow>
             <SettingsRow term="Simulated date">
-              {h.simulated_today_allowed
-                ? 'Allowed: a request may set the date with the X-Simulated-Today header (demos and tests).'
-                : 'Off: the app uses the real date.'}
+              {h.simulated_today_setting
+                ? `Fixed at ${showDate(h.simulated_today_setting)} by SIMULATED_TODAY in .env. Remove it to use the real date.`
+                : h.simulated_today_allowed
+                  ? 'Allowed: a request may set the date with the X-Simulated-Today header (demos and tests).'
+                  : 'Off: the app uses the real date.'}
             </SettingsRow>
             <SettingsRow term="Storage">
               {h.storage_temporary

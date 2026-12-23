@@ -15,12 +15,18 @@ def _parse(value: str | None):
 
 def stay_facts(admission: str | None, discharge: str | None, hours_given=None) -> dict:
     """Returns {"hours": float|None, "known": bool, "met_24h": bool|None, "text": str}."""
-    if hours_given is not None:
-        h = float(hours_given)
-        return {"hours": h, "known": True, "met_24h": h >= 24,
-                "text": f"{h:g} hours in hospital (recorded)"}
     a, a_time = _parse(admission)
     d, d_time = _parse(discharge)
+    if hours_given is not None:
+        h = float(hours_given)
+        text = f"{h:g} hours in hospital (recorded)"
+        if a and d and d.date() >= a.date():     # the dates allow from (days - 1) x 24 to (days + 1) x 24 hours
+            days = (d.date() - a.date()).days
+            low, high = max(0, (days - 1) * 24), (days + 1) * 24
+            if not low <= h <= high:
+                text += (f", but the admission and discharge dates allow {low} to {high} hours: "
+                         "check the records")
+        return {"hours": h, "known": True, "met_24h": h >= 24, "text": text}
     if a and d and d.date() < a.date():
         return {"hours": None, "known": False, "met_24h": None,
                 "text": "discharge date is before admission date: the dates look wrong, check the records"}

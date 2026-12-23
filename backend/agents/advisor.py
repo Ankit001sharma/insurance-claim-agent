@@ -61,11 +61,16 @@ def _text_problems(text: str, vals: dict) -> list[str]:
     return typed + [f"unknown placeholder {{{n}}}" for n in unknown]
 
 
+MIN_QUOTE_WORDS = 4      # fewer words ("the", "rejected the") are found in almost any text
+
+
 def _reason_ok(r: dict, quotes: list[str]) -> bool:
+    """A reason is backed by a deadline rule, or by whole words of a quote the team or the reply reader used."""
     if r.get("rule") in RULES:
         return True
     q = norm(str(r.get("quote") or ""))
-    return bool(q) and any(q in k for k in quotes)
+    whole_words = re.compile(rf"(?<!\w){re.escape(q)}(?!\w)")
+    return len(q.split()) >= MIN_QUOTE_WORDS and any(whole_words.search(k) for k in quotes)
 
 
 def _problems(args: dict, allowed: set, vals: dict, quotes: list[str]) -> list[str]:

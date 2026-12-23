@@ -3,12 +3,12 @@ import os
 
 from fastapi import APIRouter, HTTPException, Request
 
+from backend.agents.medical_evidence import POINTS as MEDICAL_POINTS
 from backend.api import auth, views
 from backend.api.schemas import ApprovalRow, DeadlineRow, Health, Rules, Source
-from backend.agents.medical_evidence import POINTS as MEDICAL_POINTS
 from backend.core import db, vocab
 from backend.core.citations import source
-from backend.core.clock import today
+from backend.core.clock import env_simulated_today, today
 from backend.core.config import flag, settings
 from backend.rules import deadlines
 
@@ -17,11 +17,16 @@ router = APIRouter(prefix="/api", tags=["overview"])
 
 @router.get("/health", response_model=Health)
 def health(request: Request) -> dict:
-    """Open to everyone: whether sign-in is needed, and the settings shown on the Settings page."""
+    """Open to everyone: whether sign-in is needed. Only a signed-in user also gets the settings shown on the
+    Settings page (models, storage, fake agents, simulated date): nobody else needs them."""
+    signed_in = auth.signed_in(request.cookies)
+    if not signed_in:
+        return {"ok": True, "today": today(), "password_required": auth.required(), "signed_in": False}
     return {"ok": True, "fake_agents": flag("AGENTS_FAKE"), "today": today(),
             "simulated_today_allowed": flag("ALLOW_SIMULATED_TODAY"),
+            "simulated_today_setting": env_simulated_today(),
             "model_strong": settings.model_strong, "model_fast": settings.model_fast,
-            "password_required": auth.required(), "signed_in": auth.signed_in(request.cookies),
+            "password_required": auth.required(), "signed_in": True,
             "storage": "postgres" if db.postgres_url() else "sqlite",
             # Cloud Run sets K_SERVICE; its disk is wiped when the instance stops.
             "storage_temporary": bool(os.getenv("K_SERVICE")) and not db.postgres_url()}

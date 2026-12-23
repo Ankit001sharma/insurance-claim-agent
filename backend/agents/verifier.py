@@ -42,7 +42,7 @@ def _items(assessment: dict, known_chunks: dict) -> list[tuple[str, str, str]]:
 
 def _passage(citation: dict, known_chunks: dict) -> str:
     chunk = known_chunks.get(citation.get("chunk_id") or "")
-    return f"\n    from passage: {chunk['text'][:700]}" if chunk else ("\n    from: the case" if citation.get("source") == "case" else "")
+    return f"\n    from passage: {chunk['text']}" if chunk else ("\n    from: the case" if citation.get("source") == "case" else "")
 
 
 def run(assessment: dict, case_text: str, known_chunks: dict | None = None, chat_fn=chat,

@@ -45,7 +45,7 @@ def pool():
                                  kwargs={"autocommit": True, "row_factory": dict_row, "prepare_threshold": None})
             try:
                 new.open(wait=True, timeout=START_TIMEOUT_SECONDS)
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 - any connect failure becomes one plain error
                 new.close()
                 raise RuntimeError(f"Cannot connect to Postgres at {where()}: {type(e).__name__}") from None
             _pools[url] = new

@@ -105,7 +105,8 @@ Exact commands: [docs/DEPLOY.md](docs/DEPLOY.md). Cases on the deployed demo are
 
 ## Run the evals
 ```
-python -m pytest tests evals -q                                   # all tests (no API calls)
+python -m pytest tests evals -q                                   # all tests (no API calls: tests/conftest.py blocks them)
+$env:RUN_LIVE_API=1; python -m pytest -m live tests -q            # only the few tests that call the real API (uses quota)
 python -m evals.run_eval --system single_agent --limit 3          # try on 3 cases
 python -m evals.run_eval --system team --set dev                  # dev set (2010 Ombudsman awards)
 python -m evals.run_eval --system team --set heldout              # held-out set (court judgments; never tune on it)

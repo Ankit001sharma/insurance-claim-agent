@@ -16,8 +16,8 @@ class Facts(BaseModel):
     admission: date
     discharge: date
     hours_in_hospital: float | None = Field(None, ge=0)
-    diagnosis: str = Field(min_length=1)
-    treatment_given: str = ""
+    diagnosis: str = Field(min_length=1, max_length=2_000)
+    treatment_given: str = Field("", max_length=2_000)
     doctor_advised_admission: bool | None = None
     amount_claimed_inr: float | None = Field(None, ge=0)
 
@@ -69,13 +69,15 @@ class NewCase(BaseModel):
                   "amount_claimed_inr": 48500},
         "insurer_argument": "Patient was stable; oral medicines would have been enough.",
         "complainant_argument": "The doctor admitted me because I could not keep fluids down."}]})
-    title: str | None = Field(None, description="Shown in the cases list; made from insurer and diagnosis if left out")
-    insurer: str = Field(min_length=1)
-    rejection_reason_as_written: str = Field(min_length=1)
+    # Maximum lengths: every agent reads the case text, so its size is the cost of a case (audit B7).
+    title: str | None = Field(None, max_length=200,
+                              description="Shown in the cases list; made from insurer and diagnosis if left out")
+    insurer: str = Field(min_length=1, max_length=200)
+    rejection_reason_as_written: str = Field(min_length=1, max_length=2_000)
     rejection_date: date | None = Field(None, description="Date on the rejection letter; starts the deadlines")
     facts: Facts
-    insurer_argument: str = ""
-    complainant_argument: str = Field(min_length=1)
+    insurer_argument: str = Field("", max_length=10_000)
+    complainant_argument: str = Field(min_length=1, max_length=10_000)
     documents: list[UploadedDocument] = Field([], max_length=10, description="Papers the facts were taken from")
     fact_sources: dict[str, list[FactCitation]] = Field({}, description=(
         "Field -> where its value is in the documents, for facts the user accepted. Checked again by code; one "
@@ -89,27 +91,33 @@ class NewCase(BaseModel):
 
 
 class EventIn(BaseModel):
-    """Something that happened (kinds and their fields: GET /api/rules -> event_kinds)."""
-    model_config = ConfigDict(extra="allow", json_schema_extra={"examples": [
+    """Something that happened (kinds and their fields: GET /api/rules -> event_kinds). Only these fields;
+    whether they fit the kind is checked by backend/rules/deadlines.py (refusals come back in last_error)."""
+    model_config = ConfigDict(extra="forbid", json_schema_extra={"examples": [
         {"kind": "complaint_sent", "on": "2025-01-25"},
         {"kind": "insurer_reply", "on": "2025-02-05", "outcome": "rejected", "ombudsman_details_given": True},
         {"kind": "insurer_reply", "on": "2025-02-05", "outcome": "partly", "amount_offered_inr": 30000,
          "ombudsman_details_given": True},
         {"kind": "decided_to_contest", "on": "2025-01-22"}]})
-    kind: str = Field(min_length=1)
+    kind: str = Field(min_length=1, max_length=40)
     on: date | None = Field(None, description="Defaults to today")
+    outcome: str | None = Field(None, max_length=40, description="insurer_reply and award_received")
+    amount_offered_inr: float | None = Field(None, ge=0, description="insurer_reply: what the insurer offered")
+    ombudsman_details_given: bool | None = Field(None, description="insurer_reply: the letter gave them")
+    draft: DraftKind | None = Field(None, description="draft_approved and draft_revision_requested")
+    note: str | None = Field(None, max_length=2_000, description="draft_revision_requested: what to change")
 
 
 class ReplyIn(BaseModel):
     model_config = ConfigDict(json_schema_extra={"examples": [{"text": (
         "Dated 05/02/2025. We regret we are unable to reconsider, as the treatment could be done as OPD. "
         "If not satisfied you may approach the Insurance Ombudsman.")}]})
-    text: str = Field(min_length=20)
+    text: str = Field(min_length=20, max_length=50_000)
 
 
 class RevisionIn(BaseModel):
     model_config = ConfigDict(json_schema_extra={"examples": [{"note": "Mention the doctor's certificate."}]})
-    note: str = Field(min_length=3)
+    note: str = Field(min_length=3, max_length=2_000)
 
 
 # ---------- responses ----------
@@ -493,17 +501,20 @@ class Rules(BaseModel):
 
 
 class Health(BaseModel):
+    """Before sign-in only ok, today, password_required and signed_in are filled; the rest is null."""
     ok: bool
-    fake_agents: bool
     today: date
-    simulated_today_allowed: bool = False
-    model_strong: str = ""
-    model_fast: str = ""
     password_required: bool = False
     signed_in: bool = True
-    storage: Literal["sqlite", "postgres"] = "sqlite"
-    storage_temporary: bool = Field(False, description="True on Cloud Run without Postgres: cases are lost "
-                                                       "when it restarts.")
+    fake_agents: bool | None = None
+    simulated_today_allowed: bool | None = None
+    simulated_today_setting: date | None = Field(None, description="SIMULATED_TODAY from .env (local runs only): "
+                                                                   "every date in the app is this one")
+    model_strong: str | None = None
+    model_fast: str | None = None
+    storage: Literal["sqlite", "postgres"] | None = None
+    storage_temporary: bool | None = Field(None, description="True on Cloud Run without Postgres: cases are lost "
+                                                             "when it restarts.")
 
 
 class LoginIn(BaseModel):

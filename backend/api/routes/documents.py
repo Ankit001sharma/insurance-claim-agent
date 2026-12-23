@@ -38,7 +38,7 @@ def facts(body: DocumentsIn) -> dict:
                                  "(a long itemised bill, for example).")
     try:
         return document_reader.read_documents(documents, **({"chat_fn": fake_chat} if flag("AGENTS_FAKE") else {}))
-    except Exception as e:  # noqa: BLE001 - out of quota, no network, budget: the form still works by hand
+    except Exception as e:
         print(f"    document reader failed: {type(e).__name__}")
         raise HTTPException(503, "The papers could not be read just now. Try again in a minute, or type the facts "
                                  "into the form.") from e

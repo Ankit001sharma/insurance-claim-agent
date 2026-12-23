@@ -96,6 +96,10 @@ export function NewCasePage() {
         Enter what the rejection letter and hospital papers say. The agents will check whether the rejection can be
         contested; you can watch them work.
       </p>
+      <p className="mt-2 max-w-prose text-sm text-muted">
+        Privacy: what you upload and type is read by Google's Gemini model. Names, phone numbers, email addresses,
+        and ID and policy numbers are hidden from it first; medical details are not. Use test papers only for now.
+      </p>
 
       <form onSubmit={submit} noValidate className="mt-6 flex flex-col gap-6">
         <PaperUpload

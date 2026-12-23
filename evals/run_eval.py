@@ -16,6 +16,7 @@ debate saved by an earlier team run, so both judges read exactly the same inputs
 Each case's answer is saved as soon as it is done, so a stopped run loses nothing.
 """
 import argparse
+import hashlib
 import json
 from datetime import datetime
 from pathlib import Path
@@ -87,6 +88,17 @@ def _oracle(case: dict) -> dict:  # reads the answers: only for testing the scor
             "rules": case["expected"]["key_rules"]}
 
 
+def _fingerprint(case: dict) -> str:
+    """Of what the system reads for this case: a saved answer is reused only if this is unchanged."""
+    text = json.dumps(system_input(case), sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+
+
+def _models() -> dict:
+    s = config.settings
+    return {"fast": s.model_fast, "strong": s.model_strong, "fallbacks": list(s.fallback_models)}
+
+
 def run(system_name: str, limit: int | None = None, resume: bool = False, only: list[str] | None = None,
         which: str = "dev", system_fn=None, extra: dict | None = None) -> dict:
     """system_fn: the system to run (default SYSTEMS[system_name]); system_name then only names the report.
@@ -107,25 +119,36 @@ def run(system_name: str, limit: int | None = None, resume: bool = False, only: 
         work_dir = RUNS_DIR / f"{datetime.now():%Y%m%d-%H%M%S}-{which}-{system_name}.d"
         work_dir.mkdir()
     about = work_dir / "about.txt"        # what this run was started with: a resumed run must match it
-    if about.exists() and about.read_text(encoding="utf-8") != json.dumps(extra or {}):
-        raise SystemExit(f"Cannot resume {work_dir.name}: it was started with {about.read_text(encoding='utf-8')}. "
-                         "Run again without --resume.")
-    about.write_text(json.dumps(extra or {}), encoding="utf-8")
+    if about.exists():
+        started = json.loads(about.read_text(encoding="utf-8"))
+        models = started.pop("models", None)          # runs from before 21 Dec 2026 did not record them
+        if started != (extra or {}):
+            raise SystemExit(f"Cannot resume {work_dir.name}: it was started with {started}. "
+                             "Run again without --resume.")
+        if models is not None and models != _models():
+            raise SystemExit(f"Cannot resume {work_dir.name}: it was started with the models {models}, now "
+                             f"{_models()}; the scores would mix models. Run again without --resume.")
+    about.write_text(json.dumps({**(extra or {}), "models": _models()}), encoding="utf-8")
 
     results, scores = [], []
     network_failures = 0          # consecutive cases that failed because the API could not be reached
     for n, case in enumerate(cases, 1):
         saved = work_dir / f"{case['id']}.json"
         previous_result = json.loads(saved.read_text(encoding="utf-8")) if saved.exists() else None
-        if previous_result and not previous_result.get("error"):
+        fingerprint = _fingerprint(case)
+        changed = bool(previous_result) and previous_result.get("input_hash") not in (None, fingerprint)
+        if changed:
+            print(f"    {case['id']} changed since its saved answer: running it again")
+        if previous_result and not previous_result.get("error") and not changed:
             answer, error = previous_result["answer"], None   # finished earlier: reuse
-        else:                                                   # new, or failed earlier: (re)run
+        else:                                                   # new, changed, or failed earlier: (re)run
             try:
                 answer = _oracle(case) if system_name == "oracle" else system_fn(system_input(case))
                 error = None
-            except Exception as e:  # one failing case should not stop the run
+            except Exception as e:  # noqa: BLE001 - one failing case should not stop the run
                 answer, error = {"decision": None, "grounds": [], "rules": []}, f"{type(e).__name__}: {e}"
-            saved.write_text(json.dumps({"answer": answer, "error": error}, indent=2, ensure_ascii=False),
+            saved.write_text(json.dumps({"answer": answer, "error": error, "input_hash": fingerprint},
+                                        indent=2, ensure_ascii=False),
                              encoding="utf-8")
         s = score_case(case, answer)
         scores.append(s)

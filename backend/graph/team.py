@@ -16,10 +16,25 @@ The judge uses the "strong" model (MODEL_STRONG); every other agent the "fast" o
 """
 from langgraph.graph import END, StateGraph
 
-from backend.agents import debate, medical_evidence, policy_researcher, single_agent, verifier
+from backend.agents import (
+    debate,
+    medical_evidence,
+    policy_researcher,
+    single_agent,
+    verifier,
+)
 from backend.core.citations import load_chunks
-from backend.graph.briefing import render as render_briefing, render_debate
-from backend.core.tracing import case_trace, current_trace_url, flush, span
+from backend.core.llm import case_budget
+from backend.core.tracing import (
+    case_trace,
+    content_on,
+    current_trace_url,
+    flush,
+    outline,
+    span,
+)
+from backend.graph.briefing import render as render_briefing
+from backend.graph.briefing import render_debate
 from backend.graph.state import CaseFile, entry, new_case_file
 from backend.rules.stay import stay_facts
 
@@ -161,7 +176,7 @@ def _traced(name: str, fn, as_type: str = "agent"):
             shown = {k: v for k, v in out.items() if k != "case_text"}
             if "policy_findings" in shown:   # leave the raw search results out of the trace
                 shown["policy_findings"] = {k: v for k, v in shown["policy_findings"].items() if k != "seen"}
-            s.update(output=shown)
+            s.update(output=shown if content_on() else outline(shown))
             return out
     return node
 
@@ -257,10 +272,11 @@ def rejudge(case_input: dict, saved: dict, chat_fn=None, search_fn=None) -> dict
 def run_streaming(case_input: dict, on_step=None, decide_fn=None, chat_fn=None, search_fn=None,
                   start: CaseFile | None = None) -> dict:
     """Like run, but calls on_step(log_entry) for every step as soon as an agent finishes it
-    (the API writes these to the store so the UI can show them live). start: a case file to begin from."""
+    (the API writes these to the store so the UI can show them live). start: a case file to begin from.
+    Every model call of every agent counts towards one cap, MAX_COST_PER_CASE_USD (BudgetExceeded stops the case)."""
     graph = _graph(decide_fn, chat_fn, search_fn)
     case_id = case_input.get("id", "case")
-    with case_trace(case_id, system="team") as root:
+    with case_budget(), case_trace(case_id, system="team") as root:
         cf = {}
         for mode, chunk in graph.stream(start or new_case_file(case_id, case_input), {"recursion_limit": 30},
                                         stream_mode=["updates", "values"]):
@@ -272,6 +288,8 @@ def run_streaming(case_input: dict, on_step=None, decide_fn=None, chat_fn=None, 
                         on_step(step)
         answer = _answer(cf)
         answer["trace_url"] = current_trace_url()
-        root.update(output={"decision": answer.get("decision"), "problems": answer["unresolved_problems"]})
+        problems = answer["unresolved_problems"]
+        root.update(output={"decision": answer.get("decision"),
+                            "problems": problems if content_on() else len(problems or [])})
     flush()
     return answer

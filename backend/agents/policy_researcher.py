@@ -4,7 +4,8 @@ the case will turn on, for both sides. Every quote is checked against the search
 import json
 from pathlib import Path
 
-from backend.agents.single_agent import TOOLS as AGENT_TOOLS, _tool_call_dict
+from backend.agents.single_agent import TOOLS as AGENT_TOOLS
+from backend.agents.single_agent import _tool_call_dict
 from backend.core.llm import CostTracker, chat
 from backend.core.text import norm
 from backend.core.vocab import RULES

@@ -12,7 +12,7 @@ CASE = {"id": "T-1", "rejection_reason_as_written": "hospitalisation not require
         "insurer_argument": "x", "complainant_argument": "y"}
 
 
-def _answer(problems_free=True):
+def _answer():
     def decide_fn(inp):
         return {"decision": "contest", "grounds": [], "rules": [], "cost_usd": 0.01}
     return decide_fn

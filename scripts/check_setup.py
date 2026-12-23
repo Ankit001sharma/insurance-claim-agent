@@ -36,7 +36,7 @@ for tier in tiers:
                    max_tokens=200)
         print(f"{tier} model OK ({tracker.models[-1]}): {(msg.content or '').strip()!r} "
               f"(cost ${tracker.spent_usd:.6f})")
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - report any failure and go on
         ok = False
         print(f"{tier} model FAILED: {e}")
 

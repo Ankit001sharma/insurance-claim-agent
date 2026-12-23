@@ -18,8 +18,7 @@ from functools import lru_cache
 from backend.ingest.pdf_reader import OUT_FILE as CHUNKS_FILE
 
 EMBED_FILE = CHUNKS_FILE.parent / "embeddings.json"
-STOPWORDS = set("a an the of to in for on and or is are be by with as at from that this which any such "
-                "it its was were been has have had not no shall will may under per".split())
+STOPWORDS = {"a", "an", "the", "of", "to", "in", "for", "on", "and", "or", "is", "are", "be", "by", "with", "as", "at", "from", "that", "this", "which", "any", "such", "it", "its", "was", "were", "been", "has", "have", "had", "not", "no", "shall", "will", "may", "under", "per"}
 
 
 def tokenize(text: str) -> list[str]:
@@ -103,7 +102,7 @@ def _query_vector(query: str):
     """Embedding for the query, or None if the API fails (quota, network): search then uses keywords."""
     try:
         return _embed_cached(query)
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - any API failure falls back to keywords
         if not _embedding_warned[0]:
             print(f"    [search] meaning search unavailable ({type(e).__name__}); using keyword search")
             _embedding_warned[0] = True
@@ -113,6 +112,8 @@ def _query_vector(query: str):
 def search(query: str, k: int = 5, kinds: tuple[str, ...] | None = None,
            use_embeddings: bool = True) -> list[dict]:
     """Best k chunks for the query. kinds: e.g. ("policy",) or ("regulation", "order")."""
+    if not query.strip():          # nothing to look for (and no embedding call for it)
+        return []
     chunks, bm25, vectors = _index()
     allowed = [i for i, c in enumerate(chunks) if not kinds or c["kind"] in kinds]
     allowed_set = set(allowed)

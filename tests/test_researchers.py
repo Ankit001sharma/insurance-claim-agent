@@ -3,7 +3,8 @@ import json
 from types import SimpleNamespace as NS
 
 from backend.agents import medical_evidence, policy_researcher
-from backend.agents.single_agent import render_case, run as run_single
+from backend.agents.single_agent import render_case
+from backend.agents.single_agent import run as run_single
 from backend.graph.briefing import render as render_briefing
 from backend.rules.stay import stay_facts
 

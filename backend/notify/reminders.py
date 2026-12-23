@@ -15,7 +15,7 @@ from datetime import date
 
 from backend import store
 from backend.api import views
-from backend.core.clock import today
+from backend.core.clock import real_today, today
 from backend.core.config import flag
 from backend.notify import mail
 from backend.rules import reminders as rules
@@ -109,7 +109,7 @@ def run(dry_run: bool = False) -> dict:
     now = today()
     if problems() and not dry_run:
         raise mail.MailError("Reminders are not set up: " + " ".join(problems()))
-    if not dry_run and now != date.today() and not flag("ALLOW_SIMULATED_TODAY"):
+    if not dry_run and now != real_today() and not flag("ALLOW_SIMULATED_TODAY"):
         # A reminder sent on a made-up date is recorded as sent for real, and would never go out on the day.
         raise ValueError(f"Today is simulated ({now}); reminders are only sent on the real date. Use --dry-run.")
     items = pending()

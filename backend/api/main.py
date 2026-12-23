@@ -22,16 +22,19 @@ from backend import store
 from backend.api import auth
 from backend.api.routes import cases, documents, overview, reminders, signin
 from backend.core import db
-from backend.core.clock import use_today
+from backend.core.clock import startup_warning, use_today
 from backend.core.config import flag
 from backend.graph import lifecycle
 
 FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+MAX_BODY_BYTES = 32 * 1024 * 1024   # a request body; uploads are 10 MB at most (backend/ingest/uploads.py)
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     auth.check_settings()  # refuse to start unprotected
+    if startup_warning():
+        print(startup_warning(), flush=True)
     if db.postgres_url():
         lifecycle.graph()  # refuse to start without the database; creates the lifecycle's tables
     store.fail_unfinished("The app restarted before this assessment finished. Please retry.")
@@ -67,6 +70,50 @@ class SimulatedToday:
             ctx.__exit__(None, None, None)
 
 
+class LimitBodySize:
+    """Answers 413 to a request body over MAX_BODY_BYTES, before it is all read into memory: by its
+    Content-Length, or while it arrives when it has none."""
+
+    def __init__(self, app_):
+        self.app = app_
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        limit = MAX_BODY_BYTES
+        length = dict(scope.get("headers") or []).get(b"content-length")
+        if length is not None and (not length.isdigit() or int(length) > limit):
+            return await self._refuse(scope, receive, send)
+        received, started = [0], [False]
+
+        async def counted_receive():
+            message = await receive()
+            if message["type"] == "http.request":
+                received[0] += len(message.get("body", b""))
+                if received[0] > limit:      # FastAPI passes an HTTPException through as its response
+                    raise HTTPException(413, _too_large())
+            return message
+
+        async def tracked_send(message):
+            started[0] = started[0] or message["type"] == "http.response.start"
+            await send(message)
+
+        try:
+            await self.app(scope, counted_receive, tracked_send)
+        except HTTPException as e:
+            if e.status_code != 413 or started[0]:
+                raise
+            await self._refuse(scope, receive, send)
+
+    @staticmethod
+    async def _refuse(scope, receive, send):
+        await JSONResponse({"detail": _too_large()}, status_code=413)(scope, receive, send)
+
+
+def _too_large() -> str:
+    return f"The request is too large (over {max(MAX_BODY_BYTES // (1024 * 1024), 1)} MB)."
+
+
 class RequireSignIn:
     """Answers 401 to /api requests without a valid session cookie, when a password is set."""
 
@@ -98,6 +145,7 @@ def serve_frontend(app_: FastAPI, dist: Path) -> None:
 
 app.add_middleware(SimulatedToday)
 app.add_middleware(RequireSignIn)
+app.add_middleware(LimitBodySize)
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"], allow_methods=["*"],
                    allow_headers=["*"])
 app.include_router(signin.router)

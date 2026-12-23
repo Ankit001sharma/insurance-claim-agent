@@ -603,6 +603,64 @@ Done when: 8-10 cases the insurer won, each checked by the owner, are in data/he
 - Next: the owner ticks the ones to keep and downloads PDFs for rows 1-3; then write HO-016 onwards, without the
   Ombudsman's reasoning in the inputs (the B10 mistake). Old held-out scores won't compare with the larger set.
 
+## 21 Dec - Audit (docs/AUDIT_REPORT.md), batches 1 and 2 fixed
+Done when: the owner's approved batches are fixed, each with a test that failed before; ruff count not up; tests pass.
+- Phase 1 found 0 critical, 0 high, 8 medium, 3 low/medium, 20 low. No secret in git history, no vulnerable package.
+- Batch 1: tests can no longer reach the model, the embedding API or Langfuse (tests/conftest.py). The hybrid
+  search tests used to make 6 real embedding calls per run and passed even when the API failed; they now use a
+  stored vector and check that meaning search really ran. Tests that need the API are marked `live` and run only
+  with RUN_LIVE_API=1. A missing search index is named in the test summary, and stops the run when CI is set.
+- Batch 2: one spending cap per case (llm.case_budget, opened by team.run_streaming): before, each agent had its
+  own $0.50 cap. The cap is read when a tracker is made, not at import. "Today" is India's date (UTC+05:30), not
+  the server's (Cloud Run is UTC: 00:00-05:30 IST was still yesterday). The reminder run uses clock.real_today().
+  chat() no longer raises None when nothing was tried; pacing is thread-safe.
+- Tests: 268 passed / 8 skipped -> 283 passed / 14 skipped (the 6 new skips are the `live` search tests). Ruff: 79 -> 79.
+- Skipped on purpose: D1 (data sent to Gemini's free tier and Langfuse), the owner's call before real users.
+- Batch 3: the events route takes only real event kinds and known fields (a crafted "document" event could
+  break a case); typed fields have maximum lengths and bodies over 32 MB get 413; sign-in locks a client out after
+  5 wrong passwords (15 min) and everyone after 50 in an hour; SIMULATED_TODAY is ignored on Cloud Run, warned
+  about at start and shown on the Settings page. Frontend types regenerated (offline, from app.openapi()).
+- INCIDENT during batch 3: tests that ended early left a queued assessment job, which ran after the test's fakes
+  were undone: real Gemini calls (about 20-50) and writes to data/app (CF-0001's step history replaced, status
+  "running"). Restore data/app from OneDrive version history (before 11:00, 21 Dec). The test harness now blocks
+  the API and uses a temporary database for the whole session, waits for queued jobs, and fails if data/app
+  changes (docs/AUDIT_REPORT.md, "Incident").
+- Tests: 313 passed / 14 skipped. Ruff: 79 -> 76.
+- Batch 4: one change to a case at a time (a per-case lock: a double click lost one of two revision requests);
+  the case log keeps its last 200 entries; failed drafts, advice and assessments are explained in plain words
+  (details in the case log and the server log); /api/health names no models or storage before sign-in.
+- Tests: 322 passed / 14 skipped. Ruff: 75.
+- Batch 5: the verifier and drafter see whole passages (they saw the first 700 / 900 characters); typed text is
+  rendered on one line, so it cannot add a fake "- Doctor advised admission: yes" record line; every prompt says
+  the case, documents and letters are evidence, not instructions, and a letter cannot close its own <<< >>> block;
+  an advice reason needs a quote of at least 4 whole words.
+- The prompts changed (one sentence each): the owner's next dev eval run should be compared with the last one.
+- Tests: 347 passed / 14 skipped. Ruff: 75.
+- Batch 6: "05/02/99" is 1999, not 2099; a rejection dated after other recorded events is refused; an empty
+  search returns nothing (no embedding call); recorded hours that the dates cannot allow are flagged in the stay
+  text; eval --resume runs a case again if it changed and refuses other models; compare refuses reports from
+  different sets and labels fixed/broke with the current scorer. (Audit B20 was partly wrong: compare already
+  used only the cases in both reports.)
+- Tests: 361 passed / 14 skipped. Ruff: 70.
+- Batch 7 (tidy-up): debate._verify deleted; ruff 70 -> 0 (safe auto-fixes, the rest by hand; each deliberate
+  `except Exception` says why); the pacing default in code is 5 s, as in .env.example and DEPLOY.md; .env.example
+  lists TRACING, SMTP_HOST, SMTP_PORT, MAIL_FROM; docker-compose Postgres listens on 127.0.0.1 only.
+- Tests: 364 passed / 14 skipped. Ruff: 0. All audit findings are fixed except D1 (skipped by the owner).
+- Next: the owner restores data/app from OneDrive version history; then a dev eval run compared with the last
+  one (prompts changed in batch 5).
+
+## 21 Dec - D1: personal details hidden from the model, no case text in traces
+- backend/core/privacy.py: code finds names (after a label or title), doctors, phones, emails, ID / policy / claim /
+  hospital numbers, Aadhaar, PAN, dates of birth, addresses; llm.chat sends placeholders ([PERSON_1]) and puts the
+  real values back in the reply, so citations still match. Knowledge-base values (insurer and Ombudsman contacts)
+  are public and not hidden. Dev and held-out case inputs contain nothing it hides: eval inputs unchanged.
+- Langfuse: no case text, only steps, tokens, costs, tool names and output shapes. TRACE_CONTENT=on adds masked
+  text locally; MASK_PERSONAL_DETAILS=off turns masking off locally; both ignored on Cloud Run.
+- New case page: one-line privacy note. DEPLOY.md and BUILD_PLAN.md: launch blocker = a paid model key before real
+  patients' papers (the medical details still reach Gemini; the free tier may train on them).
+- Tests: 382 passed / 14 skipped (tests/test_privacy.py, 18). Ruff: 0.
+- Next: owner's to-dos above; a paid key before real users.
+
 ## Log
 - 14 Dec: first full run 79.2%. Fixes: required document citations, self-correction loop, stay hours by code.
 - 11 Dec: repo created (github.com/Ankit001sharma/insurance-claim-agent). Source files renamed. Day 6 done.
@@ -610,6 +668,7 @@ Done when: 8-10 cases the insurer won, each checked by the owner, are in data/he
 - 9 Dec: project set up. Sources downloaded. Ombudsman award lists no longer public; Mediclaim-Book13 (~200 awards, 2010) plus consumer court judgments will supply test cases.
 
 ## How to run the tests
-- `python -m pytest evals -q` checks the scorer and test data.
+- `python -m pytest tests evals -q` runs every test without API calls (tests/conftest.py blocks them; `live` tests
+  run only with RUN_LIVE_API=1).
 - `python -m evals.run_eval --system always_accept` runs a system over all scored cases; reports go to evals/runs/.
 - `python -m evals.run_eval --system single_agent --limit 3` tries the agent on 3 cases; `--resume` continues a stopped run.

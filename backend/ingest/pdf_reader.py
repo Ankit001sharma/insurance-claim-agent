@@ -63,7 +63,7 @@ def extract_pages(path: Path) -> list[tuple[int, list[str]]]:
     # lines that appear on more than 40% of pages are running headers/footers
     counts = Counter(ln for _, lines in pages for ln in set(lines))
     limit = max(3, int(len(pages) * 0.4))
-    page_no = re.compile(r"^(page\s*)?\d+\s*(/|of)\s*\d+$", re.I)
+    page_no = re.compile(r"^(page\s*)?\d+\s*(/|of)\s*\d+$", re.IGNORECASE)
     return [(i, [ln for ln in lines if counts[ln] < limit and not page_no.match(ln)]) for i, lines in pages]
 
 

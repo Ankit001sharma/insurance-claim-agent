@@ -5,7 +5,6 @@ case input -> team (research, debate, judge, verifier) -> lifecycle open -> insu
 approved -> complaint sent -> insurer's reply read -> Ombudsman complaint drafted -> approved -> filed
 -> award -> insurer complies -> closed.
 """
-import json
 from functools import partial
 
 import pytest

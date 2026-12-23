@@ -7,6 +7,20 @@ def norm(text: str | None) -> str:
     return " ".join((text or "").lower().split())
 
 
+def one_line(text) -> str:
+    """Typed text on one line: a line break could make it look like a line the code wrote (a "- " record)."""
+    return " ".join(str(text).splitlines())
+
+
+def evidence_block(text: str) -> str:
+    """A letter or paper for a model to read, between <<< and >>>. Runs of three or more < or > inside it are
+    broken up first, so the text cannot end its own block and continue as if it were the instructions."""
+    for marker, broken in (("<<<", "<< <"), (">>>", ">> >")):
+        while marker in text:
+            text = text.replace(marker, broken)
+    return f"<<<\n{text}\n>>>"
+
+
 def format_inr(amount) -> str:
     """Rupees with Indian digit grouping: 148500 -> 'Rs 1,48,500'; paise kept only when there are any."""
     amount = round(float(amount), 2)

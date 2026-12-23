@@ -19,14 +19,14 @@ OVERDUE = "overdue"
 
 # What a passed deadline means for the policyholder (rule ids from backend.rules.deadlines.RULES).
 WHEN_PASSED = {
-    "ombudsman_filing": ("The one-year limit has passed. The Ombudsman may still accept a late complaint "
-                         "if you explain the delay.", "ombudsman_delay_condonable"),
-    "insurer_reply": ("The insurer has not resolved your complaint within 14 days. Record its reply if it "
-                      "came; if not, see the case for what you can do next.", "insurer_resolve_14_days"),
-    "ombudsman_award": ("The Ombudsman has not passed an award within three months. Record the award if it "
-                        "came.", "ombudsman_award_3_months"),
-    "award_compliance": ("The insurer has not paid as the award says within 30 days. It owes Rs 5,000 for "
-                         "each day late. Record the payment if it came.", "award_penalty_5000_per_day"),
+    "ombudsman_filing": (("The one-year limit has passed. The Ombudsman may still accept a late complaint "
+                          "if you explain the delay."), "ombudsman_delay_condonable"),
+    "insurer_reply": (("The insurer has not resolved your complaint within 14 days. Record its reply if it "
+                       "came; if not, see the case for what you can do next."), "insurer_resolve_14_days"),
+    "ombudsman_award": (("The Ombudsman has not passed an award within three months. Record the award if it "
+                         "came."), "ombudsman_award_3_months"),
+    "award_compliance": (("The insurer has not paid as the award says within 30 days. It owes Rs 5,000 for "
+                          "each day late. Record the payment if it came."), "award_penalty_5000_per_day"),
 }
 
 

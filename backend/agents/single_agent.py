@@ -7,10 +7,10 @@ import json
 from pathlib import Path
 
 from backend.core.llm import CostTracker, chat
-from backend.core.text import norm
+from backend.core.text import norm, one_line
+from backend.core.vocab import INSURER_GROUNDS, PATIENT_GROUNDS, RULES
 from backend.knowledge.search import search
 from backend.rules.stay import stay_facts
-from backend.core.vocab import INSURER_GROUNDS, PATIENT_GROUNDS, RULES
 
 PROMPT_FILE = Path(__file__).parent / "prompts" / "single_agent.md"
 MAX_STEPS = 10
@@ -82,9 +82,10 @@ LABELS = {"admission": "Admission", "discharge": "Discharge", "hours_in_hospital
 
 
 def render_case(case_input: dict) -> str:
-    """Plain-text case the model can quote from exactly. Unknown (empty) facts are left out."""
-    lines = [f"Insurer: {case_input.get('insurer', '')}",
-             f"Rejection reason given by insurer: {case_input.get('rejection_reason_as_written', '')}",
+    """Plain-text case the model can quote from exactly. Unknown (empty) facts are left out.
+    What the user typed is put on one line, so only the lines written here start with "- " (record lines)."""
+    lines = [f"Insurer: {one_line(case_input.get('insurer', ''))}",
+             f"Rejection reason given by insurer: {one_line(case_input.get('rejection_reason_as_written', ''))}",
              "Facts:"]
     for key, label in LABELS.items():
         v = case_input.get("facts", {}).get(key)
@@ -92,12 +93,12 @@ def render_case(case_input: dict) -> str:
             continue
         if isinstance(v, bool):
             v = "yes" if v else "no"
-        lines.append(f"- {label}: {v}")
+        lines.append(f"- {label}: {one_line(v)}")
     f = case_input.get("facts", {})
     lines.append("- Length of stay (calculated by the system): "
                  + stay_facts(f.get("admission"), f.get("discharge"), f.get("hours_in_hospital"))["text"])
-    lines += [f"Insurer's argument: {case_input.get('insurer_argument', '')}",
-              f"Policyholder's argument: {case_input.get('complainant_argument', '')}"]
+    lines += [f"Insurer's argument: {one_line(case_input.get('insurer_argument', ''))}",
+              f"Policyholder's argument: {one_line(case_input.get('complainant_argument', ''))}"]
     return "\n".join(lines)
 
 
