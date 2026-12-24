@@ -690,6 +690,24 @@ Done when: the owner's approved batches are fixed, each with a test that failed 
 - Checked: passes now; fails on a copy without the patient_name lines; passes in a clean checkout with no .env.
 - Next: the owner's to-dos (restore data/app, dev eval, tick the insurer-win candidates).
 
+## 23 Dec - UI redesign, sessions 0-1: new visual style and its building blocks
+- Plan: 8 sessions (style board, foundation, app shell, cases home, case page, new case form, other pages,
+  showcase with a public /welcome page, a /demo sample case and README screenshots). Session 0: the owner
+  approved the style board "Calm authority" (https://claude.ai/artifact/HDBGTQeHx5NEw2QKd98Ws2); its values
+  are in BUILD_PLAN.md section 2 with the effective date.
+- Session 1: frontend/src/index.css has the new tokens (same names, so existing classes changed with them;
+  new: accent-strong / accent-tint, line-strong, sidebar, chip-rose for the insurer, shadow-card / raised).
+  Fonts self-hosted (@fontsource Inter + Source Serif 4, Latin only); the Google Fonts links are gone.
+- New shared pieces: lib/ui.ts (buttonClass, CARD, tabPanel), components/ui/Button.tsx (Button,
+  ButtonLink), SectionHeader.tsx, Tabs.tsx (arrow keys move between tabs; now used by the debate and
+  record panels). Every copy-pasted button style now uses buttonClass / ButtonLink. Cards have a soft
+  shadow, not a border; small uppercase labels are gone; Contest is teal; the insurer's counsel is rose.
+- Checked: tsc, oxlint, build clean; 389 passed / 14 skipped. Screenshots of cases, case, new case, draft,
+  approvals, settings from a throwaway fake-mode API (scratch port 8317, temporary storage, model calls
+  blocked; data/app untouched). Headless Edge cannot go below ~500px wide: the 390px check waits for the
+  Playwright screenshots (session 7).
+- Next: session 2, the app shell (navy sidebar with icons, PageHeader, phone drawer).
+
 ## Log
 - 14 Dec: first full run 79.2%. Fixes: required document citations, self-correction loop, stay hours by code.
 - 11 Dec: repo created (github.com/Ankit001sharma/insurance-claim-agent). Source files renamed. Day 6 done.

@@ -21,7 +21,7 @@ export function CitationChip({ citation }: { citation?: Citation | null }) {
       type="button"
       data-citation
       onClick={(e) => drawer.open(citation, e.currentTarget)}
-      className="inline-flex min-h-8 max-w-full items-center gap-1 rounded-full border border-line bg-white px-2.5 text-xs font-medium text-chip-blue hover:border-accent"
+      className="inline-flex min-h-8 max-w-full items-center gap-1 rounded-full border border-line bg-page px-2.5 text-xs font-medium text-accent-strong transition-colors hover:border-accent hover:bg-accent-tint"
       title={`“${citation.quote}”`}
     >
       <svg viewBox="0 0 24 24" className="size-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true">

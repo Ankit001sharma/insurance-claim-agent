@@ -19,7 +19,7 @@ export function WarningsList({ life }: { life: Lifecycle }) {
       )}
       {assumptions.length > 0 && (
         <>
-          <h3 className="mt-4 text-sm font-semibold uppercase tracking-wide text-muted">Assumed</h3>
+          <h3 className="mt-4 text-sm font-semibold text-muted">Assumed</h3>
           <ul className="mt-1 list-disc pl-5 text-sm text-muted">
             {assumptions.map((a) => (
               <li key={a}>{a}</li>

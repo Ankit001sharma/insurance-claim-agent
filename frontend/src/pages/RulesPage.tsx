@@ -9,7 +9,7 @@ import { usePageTitle } from '../lib/usePageTitle'
 
 function VocabList({ title, items }: { title: string; items: Record<string, string> }) {
   return (
-    <section className="rounded-card border border-line bg-white p-4 md:p-6">
+    <section className="rounded-card bg-white shadow-card p-4 md:p-6">
       <h2 className="text-lg font-semibold">{title}</h2>
       <dl className="mt-3 flex flex-col gap-2 text-sm">
         {Object.entries(items).map(([id, says]) => (
@@ -46,7 +46,7 @@ export function RulesPage() {
         {rules.isError && <ErrorMessage error={rules.error} onRetry={() => rules.refetch()} />}
         {rules.data && (
           <>
-            <section className="rounded-card border border-line bg-white p-4 md:p-6">
+            <section className="rounded-card bg-white shadow-card p-4 md:p-6">
               <h2 className="text-lg font-semibold">Deadline rules</h2>
               <ul className="mt-3 flex flex-col gap-4">
                 {Object.entries(rules.data.deadline_rules).map(([id, r]) => (

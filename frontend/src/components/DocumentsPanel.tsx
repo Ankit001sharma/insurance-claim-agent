@@ -21,7 +21,7 @@ export function DocumentsPanel({ documents, letters }: { documents: UploadedDocu
               onClick={(e) => drawer.open({ source: r.source, quote: '' }, e.currentTarget)}
               className="min-h-11 w-full rounded-lg border border-line px-3 py-2 text-left hover:border-accent"
             >
-              <span className="block break-words font-medium text-chip-blue">{r.name}</span>
+              <span className="block break-words font-medium text-accent-strong">{r.name}</span>
               <span className="text-xs text-muted">{r.about}</span>
             </button>
           </li>

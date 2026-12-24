@@ -5,8 +5,10 @@ import { localToday } from '../lib/caseForm'
 import { EventForm } from './EventForm'
 import { EventHistory } from './EventHistory'
 import { Panel } from './Panel'
+import { Tabs } from './ui/Tabs'
 import { ReplyReader } from './ReplyReader'
 import { Spinner } from './Spinner'
+import { buttonClass, tabPanel } from '../lib/ui'
 
 const NOT_HERE = ['draft_approved', 'draft_revision_requested']     // done from the draft page
 const REPEATABLE = ['decided_to_contest']
@@ -40,7 +42,7 @@ export function RecordPanel({ caseId, life }: { caseId: string; life: Lifecycle 
       type="button"
       onClick={() => recheck.mutate()}
       disabled={recheck.isPending}
-      className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-line px-3 text-sm font-medium"
+      className={buttonClass('secondary', 'sm')}
     >
       {recheck.isPending && <Spinner label="Re-checking" />} Re-check today
     </button>
@@ -53,33 +55,20 @@ export function RecordPanel({ caseId, life }: { caseId: string; life: Lifecycle 
         <p className="mt-4 rounded-lg bg-chip-grey-bg p-3 text-sm">This case is closed. Nothing more can be recorded.</p>
       ) : (
         <div className="mt-5 border-t border-line pt-4">
-          <div role="tablist" aria-label="How to record" className="mb-4 flex gap-2">
-            {(
-              [
-                ['event', 'Record an event'],
-                ['reply', "Paste the insurer's reply"],
-              ] as const
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                id={`record-tab-${key}`}
-                aria-selected={tab === key}
-                aria-controls={`record-panel-${key}`}
-                disabled={key === 'reply' && (repliedAlready || !done.has('complaint_sent'))}
-                onClick={() => {
-                  setTab(key)
-                  setRecorded(null)
-                }}
-                className={`min-h-11 flex-1 rounded-lg border px-2 text-sm font-medium disabled:opacity-50 ${
-                  tab === key ? 'border-accent bg-chip-blue-bg text-chip-blue' : 'border-line'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <Tabs
+            id="record"
+            label="How to record"
+            className="mb-4"
+            value={tab}
+            onChange={(key) => {
+              setTab(key)
+              setRecorded(null)
+            }}
+            tabs={[
+              { key: 'event', label: 'Record an event' },
+              { key: 'reply', label: "Paste the insurer's reply", disabled: repliedAlready || !done.has('complaint_sent') },
+            ]}
+          />
           {(repliedAlready || !done.has('complaint_sent')) && (
             <p className="-mt-2 mb-4 text-xs text-muted">
               {repliedAlready
@@ -92,7 +81,7 @@ export function RecordPanel({ caseId, life }: { caseId: string; life: Lifecycle 
               Recorded: {recorded}.
             </p>
           )}
-          <div role="tabpanel" id={`record-panel-${tab}`} aria-labelledby={`record-tab-${tab}`}>
+          <div {...tabPanel('record', tab)}>
             {tab === 'event' || repliedAlready ? (
               rules ? (
                 <EventForm

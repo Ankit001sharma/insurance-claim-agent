@@ -7,10 +7,12 @@ import { AFTER_APPROVAL, DRAFT_LABELS, eventLabel, showDate } from '../lib/label
 import { unfilled, wordLetter } from '../lib/wordLetter'
 import { ErrorMessage } from './ErrorMessage'
 import { Spinner } from './Spinner'
+import { buttonClass } from '../lib/ui'
 
 type Props = { caseId: string; draft: Draft; letter: string; values: Record<string, string>; canAct: boolean }
 
-const BUTTON = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 font-semibold disabled:opacity-60'
+const PRIMARY = buttonClass()
+const SECONDARY = buttonClass('secondary')
 
 export function DraftReviewActions({ caseId, draft, letter, values, canAct }: Props) {
   const approve = useApproveDraft(caseId, draft.kind)
@@ -66,7 +68,7 @@ export function DraftReviewActions({ caseId, draft, letter, values, canAct }: Pr
   }
 
   return (
-    <section aria-label="Review" className="flex flex-col gap-3 rounded-card border border-line bg-white p-4">
+    <section aria-label="Review" className="flex flex-col gap-3 rounded-card bg-white shadow-card p-4">
       {draft.status === 'approved' ? (
         <div role="status" className="rounded-lg bg-chip-green-bg p-3 text-sm text-chip-green">
           <p className="font-semibold">Approved{draft.approved_on ? ` on ${showDate(draft.approved_on)}` : ''}.</p>
@@ -81,26 +83,26 @@ export function DraftReviewActions({ caseId, draft, letter, values, canAct }: Pr
             type="button"
             onClick={() => approve.mutate(undefined, { onSuccess: (life) => setRefused(life.last_error ?? []) })}
             disabled={approve.isPending || revise.isPending}
-            className={`${BUTTON} bg-accent text-white hover:bg-chip-blue`}
+            className={PRIMARY}
           >
             {approve.isPending && <Spinner label="Approving" />} Approve
           </button>
         )
       )}
       {canAct && !asking && (
-        <button type="button" onClick={() => setAsking(true)} disabled={revise.isPending} className={`${BUTTON} border border-line`}>
+        <button type="button" onClick={() => setAsking(true)} disabled={revise.isPending} className={SECONDARY}>
           Ask for changes
         </button>
       )}
       {asking && (
         <form onSubmit={ask} className="flex flex-col gap-2">
           <label htmlFor="revise-note" className="text-sm font-medium">What should change?</label>
-          <textarea id="revise-note" rows={3} value={note} onChange={(e) => setNote(e.target.value)} className="rounded-lg border border-line px-3 py-2" />
+          <textarea id="revise-note" rows={3} value={note} onChange={(e) => setNote(e.target.value)} className="rounded-lg border border-line-strong bg-white px-3 py-2 focus:border-accent" />
           <div className="flex gap-2">
-            <button type="submit" disabled={revise.isPending || note.trim().length < 3} className={`${BUTTON} flex-1 bg-accent text-white`}>
+            <button type="submit" disabled={revise.isPending || note.trim().length < 3} className={`${PRIMARY} flex-1`}>
               {revise.isPending && <Spinner label="Rewriting" />} {revise.isPending ? 'Rewriting the letter…' : 'Send note'}
             </button>
-            <button type="button" onClick={() => setAsking(false)} disabled={revise.isPending} className={`${BUTTON} border border-line`}>
+            <button type="button" onClick={() => setAsking(false)} disabled={revise.isPending} className={SECONDARY}>
               Cancel
             </button>
           </div>
@@ -111,13 +113,13 @@ export function DraftReviewActions({ caseId, draft, letter, values, canAct }: Pr
       )}
       {(approve.isError || revise.isError) && <ErrorMessage error={approve.error ?? revise.error} />}
       <div className="flex gap-2 border-t border-line pt-3">
-        <button type="button" onClick={copy} className={`${BUTTON} flex-1 border border-line`}>
+        <button type="button" onClick={copy} className={`${SECONDARY} flex-1`}>
           {copied ? 'Copied' : 'Copy letter'}
         </button>
         <button
           type="button"
           onClick={() => save(new Blob([letter], { type: 'text/plain;charset=utf-8' }), 'txt')}
-          className={`${BUTTON} flex-1 border border-line`}
+          className={`${SECONDARY} flex-1`}
         >
           Download .txt
         </button>
@@ -127,7 +129,7 @@ export function DraftReviewActions({ caseId, draft, letter, values, canAct }: Pr
         onClick={downloadWord}
         disabled={!approved || making}
         aria-describedby="word-note"
-        className={`${BUTTON} border border-line`}
+        className={SECONDARY}
       >
         {making && <Spinner label="Making the Word file" />} Download for Word (.docx)
       </button>

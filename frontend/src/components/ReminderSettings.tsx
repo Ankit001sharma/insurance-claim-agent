@@ -5,6 +5,7 @@ import { DeadlineText } from './DeadlineText'
 import { ErrorMessage } from './ErrorMessage'
 import { Loading } from './Loading'
 import { SettingsRow } from './SettingsRow'
+import { buttonClass } from '../lib/ui'
 
 const SENT_AT = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
 
@@ -44,7 +45,7 @@ export function ReminderSettings() {
               </p>
             </div>
           )}
-          <dl className="rounded-card border border-line bg-white px-4 md:px-6">
+          <dl className="rounded-card bg-white shadow-card px-4 md:px-6">
             <SettingsRow term="Sent to">{r.to.length ? r.to.join(', ') : <span className="text-muted">Nobody yet</span>}</SettingsRow>
             <SettingsRow term="Sent from">
               {r.sender || <span className="text-muted">Not set</span>}
@@ -72,7 +73,7 @@ export function ReminderSettings() {
               onClick={() => test.mutate()}
               disabled={!r.email_ready || test.isPending}
               aria-describedby="test-email-note"
-              className="min-h-11 rounded-lg border border-line bg-white px-4 font-semibold disabled:opacity-50"
+              className={buttonClass('secondary')}
             >
               {test.isPending ? 'Sending…' : 'Send a test email'}
             </button>
@@ -93,7 +94,7 @@ export function ReminderSettings() {
           {r.due_now.length === 0 ? (
             <p className="text-muted">Nothing due.</p>
           ) : (
-            <ul className="flex flex-col rounded-card border border-line bg-white px-4 md:px-6">
+            <ul className="flex flex-col rounded-card bg-white shadow-card px-4 md:px-6">
               {r.due_now.map((d) => (
                 <li key={`${d.case_id}-${d.id}-${d.kind}`} className="flex flex-col gap-1 border-t border-line py-3 first:border-t-0 sm:flex-row sm:gap-4">
                   <Link to={`/cases/${d.case_id}`} className="font-semibold text-accent hover:underline sm:w-48 sm:shrink-0">
@@ -109,7 +110,7 @@ export function ReminderSettings() {
           {r.recent.length === 0 ? (
             <p className="text-muted">No reminders sent yet.</p>
           ) : (
-            <ul className="flex flex-col rounded-card border border-line bg-white px-4 md:px-6">
+            <ul className="flex flex-col rounded-card bg-white shadow-card px-4 md:px-6">
               {r.recent.map((s) => (
                 <li key={`${s.case_id}-${s.deadline_id}-${s.due}-${s.kind}`} className="flex flex-col gap-1 border-t border-line py-3 first:border-t-0 sm:flex-row sm:gap-4">
                   <Link to={`/cases/${s.case_id}`} className="font-semibold text-accent hover:underline sm:w-48 sm:shrink-0">

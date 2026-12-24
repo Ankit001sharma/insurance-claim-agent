@@ -13,6 +13,8 @@ import { Spinner } from '../components/Spinner'
 import { checkForm, EMPTY_FORM, localToday, toNewCase, type CaseForm, type FormErrors } from '../lib/caseForm'
 import { factsFor, guessKind, MAX_PAPERS, toDocuments, toScans, type FactSources, type Paper } from '../lib/papers'
 import { usePageTitle } from '../lib/usePageTitle'
+import { ButtonLink } from '../components/ui/Button'
+import { buttonClass } from '../lib/ui'
 
 export function NewCasePage() {
   usePageTitle('New case')
@@ -179,14 +181,14 @@ export function NewCasePage() {
           <button
             type="submit"
             disabled={create.isPending || find.isPending || papers.some((p) => p.state === 'reading')}
-            className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-accent px-5 font-semibold text-white hover:bg-chip-blue disabled:opacity-60"
+            className={buttonClass()}
           >
             {create.isPending && <Spinner label="Creating case" />}
             Create case and assess
           </button>
-          <Link to="/cases" className="inline-flex min-h-11 items-center rounded-lg border border-line bg-white px-5 font-semibold">
+          <ButtonLink to="/cases" variant="secondary">
             Cancel
-          </Link>
+          </ButtonLink>
         </div>
       </form>
     </section>

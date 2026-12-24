@@ -119,11 +119,19 @@ actions[], warnings[], penalty_due_inr, assumptions[], recommendation, last_erro
 | Safety | Drafts need human approval; nothing is sent by the system; "not legal advice" notice in the UI |
 | UI dev | `AGENTS_FAKE=1` returns a canned assessment instantly, so UI work never uses the model quota |
 
-Visual style (from the owner's mockup): Inter for text, Space Grotesk for headings; background
-`#F6F7F9`, cards white with `#E3E6EB` borders and 12px radius; text `#14171C`, muted `#5B6370`;
-accent blue `#1D4ED8`; chips: blue `#E8EEFC/#1E40AF`, amber `#FEF3E2/#92400E`, red `#FDE8E8/#991B1B`,
-green `#E3F4E8/#14532D`, grey `#F0F1F4/#3F4652`. Touch targets at least 44px. Left nav: Cases,
-Approvals (badge), Deadlines, Rules library, Agent traces, Settings.
+Visual style "Calm authority" (effective 23 Dec 2026, approved by the owner on the style board
+https://claude.ai/artifact/HDBGTQeHx5NEw2QKd98Ws2; replaces the Day 22 mockup values). Tokens live in
+`frontend/src/index.css`:
+- Fonts: Inter for text, Source Serif 4 for headings, quotes and letters (self-hosted via `@fontsource`,
+  no Google Fonts request); tabular figures for amounts and dates.
+- Page (paper) `#FAF8F5`; cards white, soft shadow, 16px radius; lines `#E7E3DC`, input borders `#D9D4CC`.
+- Text `#16202E`, muted `#5B6370`. Sidebar navy `#0F1B2D`.
+- Accent teal `#0F766E` (hover `#115E59`, tint `#E7F1F0`): actions, selected states, "Contest".
+- Chips (text on tint, each at least 4.5:1): likely valid / neutral slate `#EEF1F5/#475569`,
+  policyholder blue `#E8EEFC/#1E40AF`, insurer rose `#FDE8EC/#9F1239`, amber `#FEF3E2/#92400E`,
+  red `#FDE8E8/#991B1B`, green `#E3F4E8/#14532D`.
+- Touch targets at least 44px; visible focus outline. Left nav: Cases, Approvals (badge), Deadlines,
+  Rules library, Settings (Agent traces reachable from Settings).
 
 ---
 

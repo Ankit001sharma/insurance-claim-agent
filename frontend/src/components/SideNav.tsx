@@ -23,7 +23,7 @@ export function SideNav({ onNavigate }: { onNavigate?: () => void }) {
               onClick={onNavigate}
               className={({ isActive }) =>
                 `flex min-h-11 items-center justify-between rounded-lg px-3 font-medium ${
-                  isActive ? 'bg-chip-blue-bg text-chip-blue' : 'text-ink hover:bg-chip-grey-bg'
+                  isActive ? 'bg-accent-tint text-accent-strong' : 'text-ink hover:bg-chip-grey-bg'
                 }`
               }
             >

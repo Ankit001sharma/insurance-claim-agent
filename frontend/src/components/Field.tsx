@@ -29,7 +29,7 @@ export function Field({ id, label, value, onChange, error, hint, required, type 
     required,
     'aria-invalid': error ? true : undefined,
     'aria-describedby': describedBy,
-    className: `${INPUT} ${error ? 'border-chip-red' : 'border-line'}`,
+    className: `${INPUT} ${error ? 'border-chip-red' : 'border-line-strong'}`,
     onChange: (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => onChange(e.target.value),
   }
   return (

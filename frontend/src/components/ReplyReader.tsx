@@ -27,7 +27,7 @@ export function ReplyReader({ caseId, today, onRecorded }: Props) {
           rows={6}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          className="block w-full rounded-lg border border-line bg-white px-3 py-2"
+          className="block w-full rounded-lg border border-line-strong bg-white px-3 py-2 focus:border-accent"
         />
         <button
           type="submit"

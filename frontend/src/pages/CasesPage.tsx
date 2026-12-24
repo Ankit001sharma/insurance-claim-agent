@@ -1,4 +1,3 @@
-import { Link } from 'react-router-dom'
 import { useCases } from '../api/queries'
 import { CaseCard } from '../components/CaseCard'
 import { CaseTable } from '../components/CaseTable'
@@ -7,12 +6,13 @@ import { ErrorMessage } from '../components/ErrorMessage'
 import { Loading } from '../components/Loading'
 import { byNextDeadline } from '../lib/cases'
 import { usePageTitle } from '../lib/usePageTitle'
+import { ButtonLink } from '../components/ui/Button'
 
 function NewCaseButton() {
   return (
-    <Link to="/cases/new" className="inline-flex min-h-11 items-center rounded-lg bg-accent px-4 font-semibold text-white hover:bg-chip-blue">
+    <ButtonLink to="/cases/new">
       New case
-    </Link>
+    </ButtonLink>
   )
 }
 

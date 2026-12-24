@@ -3,6 +3,7 @@ import { MAX_PAPERS, PAPER_KINDS, type Paper } from '../lib/papers'
 import { ErrorMessage } from './ErrorMessage'
 import { PaperRow } from './PaperRow'
 import { Spinner } from './Spinner'
+import { buttonClass } from '../lib/ui'
 
 type Props = {
   papers: Paper[]
@@ -23,7 +24,7 @@ export function PaperUpload({ papers, onAdd, onChange, onRemove, onFind, finding
   const busy = papers.some((p) => p.state === 'reading')
 
   return (
-    <section aria-labelledby="papers-title" className="rounded-card border border-line bg-white p-4 md:p-6">
+    <section aria-labelledby="papers-title" className="rounded-card bg-white shadow-card p-4 md:p-6">
       <h2 id="papers-title" className="text-lg font-semibold">
         Start from your papers <span className="font-normal text-muted">(optional)</span>
       </h2>
@@ -60,7 +61,7 @@ export function PaperUpload({ papers, onAdd, onChange, onRemove, onFind, finding
           type="button"
           onClick={() => input.current?.click()}
           disabled={finding || papers.length >= MAX_PAPERS}
-          className="min-h-11 rounded-lg border border-line bg-white px-4 font-semibold disabled:opacity-60"
+          className={buttonClass('secondary')}
         >
           {papers.length ? 'Add more' : 'Choose files'}
         </button>
@@ -69,7 +70,7 @@ export function PaperUpload({ papers, onAdd, onChange, onRemove, onFind, finding
             type="button"
             onClick={onFind}
             disabled={finding || busy || unnamed}
-            className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-accent px-4 font-semibold text-white hover:bg-chip-blue disabled:opacity-60"
+            className={buttonClass()}
           >
             {finding && <Spinner label="Reading the papers" />}
             {finding ? 'Looking for facts…' : 'Find the facts'}

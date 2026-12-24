@@ -30,7 +30,7 @@ export function DeadlinesPage() {
           {[...overdue, ...open].map((d) => (
             <li
               key={`${d.case_id}-${d.id}`}
-              className={`rounded-card border bg-white p-4 ${d.status === 'overdue' ? 'border-chip-red' : 'border-line'}`}
+              className={`rounded-card border bg-white p-4 shadow-card ${d.status === 'overdue' ? 'border-chip-red' : 'border-transparent'}`}
             >
               <div className="flex flex-wrap items-center gap-2">
                 <time dateTime={d.due} className="font-semibold">{showDate(d.due)}</time>

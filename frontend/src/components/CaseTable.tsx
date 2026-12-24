@@ -7,7 +7,7 @@ import { DecisionChip } from './DecisionChip'
 
 export function CaseTable({ cases }: { cases: CaseSummary[] }) {
   return (
-    <div className="overflow-hidden rounded-card border border-line bg-white">
+    <div className="overflow-hidden rounded-card bg-white shadow-card">
       <table className="w-full text-left text-sm">
         <thead className="border-b border-line bg-page text-xs uppercase tracking-wide text-muted">
           <tr>

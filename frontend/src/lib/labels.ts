@@ -17,7 +17,7 @@ export function stageLabel(stage: string | null | undefined): string {
   return STAGES[stage] ?? stage.replaceAll('_', ' ')
 }
 
-export type Tone = 'blue' | 'amber' | 'red' | 'green' | 'grey'
+export type Tone = 'accent' | 'blue' | 'rose' | 'amber' | 'red' | 'green' | 'grey'
 
 /** Agent name and badge colour for the timeline (as in the mockup). */
 export const AGENTS: Record<string, { name: string; tone: Tone }> = {
@@ -26,7 +26,7 @@ export const AGENTS: Record<string, { name: string; tone: Tone }> = {
   policy_research: { name: 'Policy researcher', tone: 'blue' },
   medical_evidence: { name: 'Medical evidence', tone: 'green' },
   patient_advocate: { name: "Policyholder's advocate", tone: 'blue' },
-  insurer_counsel: { name: "Insurer's counsel", tone: 'red' },
+  insurer_counsel: { name: "Insurer's counsel", tone: 'rose' },
   rebuttal: { name: 'Rebuttal', tone: 'amber' },
   judge: { name: 'Judge', tone: 'amber' },
   verify: { name: 'Verifier', tone: 'green' },

@@ -5,7 +5,7 @@ import { Panel } from './Panel'
 
 const DOT: Record<StepState, string> = {
   done: 'bg-chip-green text-white',
-  current: 'bg-accent text-white ring-4 ring-chip-blue-bg',
+  current: 'bg-accent text-white ring-4 ring-accent-tint',
   upcoming: 'bg-white border-2 border-line text-muted',
   optional: 'bg-white border-2 border-dashed border-line text-muted',
   not_needed: 'bg-chip-grey-bg text-muted',

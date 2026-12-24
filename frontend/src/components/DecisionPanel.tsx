@@ -22,7 +22,7 @@ export function DecisionPanel({ assessment }: { assessment: Assessment }) {
           </ul>
         </div>
       )}
-      <h3 className="mt-5 text-sm font-semibold uppercase tracking-wide text-muted">Grounds</h3>
+      <h3 className="mt-5 text-sm font-semibold text-muted">Grounds</h3>
       {grounds.length === 0 ? (
         <p className="mt-2 text-sm text-muted">No grounds were given.</p>
       ) : (
@@ -32,7 +32,7 @@ export function DecisionPanel({ assessment }: { assessment: Assessment }) {
           ))}
         </ul>
       )}
-      <h3 className="mt-5 text-sm font-semibold uppercase tracking-wide text-muted">Rules relied on</h3>
+      <h3 className="mt-5 text-sm font-semibold text-muted">Rules relied on</h3>
       {rules.length === 0 ? (
         <p className="mt-2 text-sm text-muted">No policy or regulation rules were cited.</p>
       ) : (

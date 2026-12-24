@@ -6,6 +6,7 @@ import { ErrorMessage } from '../components/ErrorMessage'
 import { ShieldIcon } from '../components/ShieldIcon'
 import { Spinner } from '../components/Spinner'
 import { usePageTitle } from '../lib/usePageTitle'
+import { buttonClass } from '../lib/ui'
 
 /** Only paths inside this app, so the link cannot send someone to another site after sign-in. */
 function safeNext(next: string | null): string {
@@ -32,7 +33,7 @@ export function LoginPage() {
   const wrong = signIn.error instanceof ApiError && signIn.error.status === 401
   return (
     <main className="flex min-h-full items-center justify-center bg-page p-4">
-      <section aria-labelledby="login-title" className="w-full max-w-sm rounded-card border border-line bg-white p-6 md:p-8">
+      <section aria-labelledby="login-title" className="w-full max-w-sm rounded-card bg-white shadow-card p-6 md:p-8">
         <p className="flex items-center gap-2 text-accent">
           <ShieldIcon />
           <span className="font-display text-lg font-bold text-ink">Claim Fighter</span>
@@ -52,7 +53,7 @@ export function LoginPage() {
               onChange={(e) => setPassword(e.target.value)}
               aria-invalid={wrong || undefined}
               aria-describedby={wrong ? 'password-error' : undefined}
-              className="min-h-11 rounded-lg border border-line px-3"
+              className="min-h-11 rounded-lg border border-line-strong bg-white px-3 focus:border-accent"
             />
             {wrong && (
               <p id="password-error" role="alert" className="text-sm text-chip-red">
@@ -64,7 +65,7 @@ export function LoginPage() {
           <button
             type="submit"
             disabled={signIn.isPending || !password}
-            className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-accent px-4 font-semibold text-white disabled:opacity-50"
+            className={buttonClass()}
           >
             {signIn.isPending && <Spinner label="Signing in" />}
             Sign in

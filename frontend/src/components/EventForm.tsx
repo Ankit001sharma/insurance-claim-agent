@@ -4,6 +4,7 @@ import type { EventIn } from '../api/types'
 import { eventLabel, outcomeLabel } from '../lib/labels'
 import { ErrorMessage } from './ErrorMessage'
 import { Spinner } from './Spinner'
+import { buttonClass } from '../lib/ui'
 
 export type EventDraft = { kind: string; on: string; outcome: string; ombudsmanDetails: boolean; amountOffered: string }
 
@@ -17,7 +18,7 @@ type Props = {
   onRecorded?: (label: string) => void
 }
 
-const INPUT = 'mt-1 block min-h-11 w-full rounded-lg border border-line bg-white px-3'
+const INPUT = 'mt-1 block min-h-11 w-full rounded-lg border border-line-strong bg-white px-3 focus:border-accent'
 
 /** Record one event. The API checks it; a refusal is shown here and nothing is recorded. */
 export function EventForm({ caseId, kinds, initial, today, lockKind, submitLabel = 'Record', onRecorded }: Props) {
@@ -124,7 +125,7 @@ export function EventForm({ caseId, kinds, initial, today, lockKind, submitLabel
       <button
         type="submit"
         disabled={record.isPending}
-        className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-accent px-4 font-semibold text-white hover:bg-chip-blue disabled:opacity-60"
+        className={buttonClass()}
       >
         {record.isPending && <Spinner label="Recording" />} {submitLabel}
       </button>

@@ -1,8 +1,9 @@
 import { Link } from 'react-router-dom'
 import type { Lifecycle } from '../api/types'
 import { actionLabel } from '../lib/labels'
+import { buttonClass } from '../lib/ui'
 
-const CLASS = 'inline-flex min-h-11 items-center rounded-lg bg-accent px-4 font-semibold text-white hover:bg-chip-blue'
+const CLASS = buttonClass()
 
 /** The button for the first open action: a draft to review, or where to record the next step. */
 export function PrimaryAction({ caseId, life }: { caseId: string; life: Lifecycle | null | undefined }) {

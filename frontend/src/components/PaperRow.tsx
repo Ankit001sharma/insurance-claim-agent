@@ -32,7 +32,7 @@ export function PaperRow({ paper, kinds, disabled, onKind, onRemove }: Props) {
               value={paper.kind}
               disabled={disabled}
               onChange={(e) => onKind(e.target.value as Paper['kind'])}
-              className="min-h-11 w-full rounded-lg border border-line bg-white px-3"
+              className="min-h-11 w-full rounded-lg border border-line-strong bg-white px-3 focus:border-accent"
             >
               <option value="" disabled>What is this paper?</option>
               {Object.entries(kinds).map(([value, label]) => <option key={value} value={value}>{label}</option>)}

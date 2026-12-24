@@ -7,7 +7,7 @@ import { DecisionChip } from './DecisionChip'
 
 export function CaseCard({ item }: { item: CaseSummary }) {
   return (
-    <Link to={`/cases/${item.id}`} className="block rounded-card border border-line bg-white p-4 hover:border-accent">
+    <Link to={`/cases/${item.id}`} className="block rounded-card bg-white shadow-card p-4 transition-shadow hover:shadow-raised">
       <div className="flex items-start justify-between gap-2">
         <div>
           <p className="font-semibold text-accent">{item.id}</p>

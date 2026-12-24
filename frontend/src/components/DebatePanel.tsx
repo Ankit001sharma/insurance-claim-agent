@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import type { Assessment } from '../api/types'
 import { DebateColumn } from './DebateColumn'
+import { tabPanel } from '../lib/ui'
 import { Panel } from './Panel'
+import { Tabs } from './ui/Tabs'
 
 /** Both sides' arguments; side by side on wide screens, tabs on phones. */
 export function DebatePanel({ assessment }: { assessment: Assessment }) {
@@ -24,27 +26,20 @@ export function DebatePanel({ assessment }: { assessment: Assessment }) {
   }
   return (
     <Panel id="debate" title="Debate">
-      <div role="tablist" aria-label="Side" className="mb-4 flex gap-2 md:hidden">
-        {(['patient', 'insurer'] as const).map((side) => (
-          <button
-            key={side}
-            type="button"
-            role="tab"
-            id={`tab-${side}`}
-            aria-selected={tab === side}
-            aria-controls={`tabpanel-${side}`}
-            onClick={() => setTab(side)}
-            className={`min-h-11 flex-1 rounded-lg border px-3 text-sm font-medium ${
-              tab === side ? 'border-accent bg-chip-blue-bg text-chip-blue' : 'border-line'
-            }`}
-          >
-            {side === 'patient' ? 'Policyholder' : 'Insurer'}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        id="debate"
+        label="Side"
+        className="mb-4 md:hidden"
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          { key: 'patient', label: 'Policyholder' },
+          { key: 'insurer', label: 'Insurer' },
+        ]}
+      />
       <div className="grid gap-6 md:grid-cols-2">
         {(['patient', 'insurer'] as const).map((side) => (
-          <div key={side} id={`tabpanel-${side}`} role="tabpanel" aria-labelledby={`tab-${side}`} className={tab === side ? '' : 'hidden md:block'}>
+          <div key={side} {...tabPanel('debate', side)} className={tab === side ? '' : 'hidden md:block'}>
             {columns[side]}
           </div>
         ))}

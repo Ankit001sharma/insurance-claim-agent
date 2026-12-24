@@ -6,6 +6,7 @@ import { SettingsRow } from '../components/SettingsRow'
 import { ReminderSettings } from '../components/ReminderSettings'
 import { showDate } from '../lib/labels'
 import { usePageTitle } from '../lib/usePageTitle'
+import { buttonClass } from '../lib/ui'
 
 /** Read-only: how this server is set up (from /api/health). Settings are changed in .env or on Cloud Run. */
 export function SettingsPage() {
@@ -33,7 +34,7 @@ export function SettingsPage() {
               </p>
             </div>
           )}
-          <dl className="rounded-card border border-line bg-white px-4 md:px-6">
+          <dl className="rounded-card bg-white shadow-card px-4 md:px-6">
             <SettingsRow term="Agents">
               {h.fake_agents ? 'Fake agents: canned answers, no model calls (for trying the app)' : 'Real agents'}
             </SettingsRow>
@@ -71,7 +72,7 @@ export function SettingsPage() {
                 type="button"
                 onClick={() => signOut.mutate(undefined, { onSuccess: goToSignIn })}
                 disabled={signOut.isPending}
-                className="min-h-11 rounded-lg border border-line bg-white px-4 font-semibold disabled:opacity-50"
+                className={buttonClass('secondary')}
               >
                 Sign out
               </button>

@@ -5,7 +5,7 @@ import { Panel } from './Panel'
 
 const GROUPS: { source: MedicalFinding['source']; title: string; tone: string }[] = [
   { source: 'record', title: 'Proven by the records', tone: 'border-chip-green' },
-  { source: 'insurer_claim', title: 'Only claimed by the insurer', tone: 'border-chip-red' },
+  { source: 'insurer_claim', title: 'Only claimed by the insurer', tone: 'border-chip-rose' },
   { source: 'patient_claim', title: 'Only claimed by the policyholder', tone: 'border-chip-blue' },
 ]
 
@@ -21,7 +21,7 @@ export function EvidencePanel({ assessment }: { assessment: Assessment }) {
           const items = findings.filter((f) => f.source === group.source)
           return (
             <div key={group.source}>
-              <h3 className="text-sm font-semibold uppercase tracking-wide text-muted">{group.title}</h3>
+              <h3 className="text-sm font-semibold text-muted">{group.title}</h3>
               {items.length === 0 ? (
                 <p className="mt-1 text-sm text-muted">Nothing.</p>
               ) : (
@@ -42,7 +42,7 @@ export function EvidencePanel({ assessment }: { assessment: Assessment }) {
           )
         })}
         <div>
-          <h3 className="text-sm font-semibold uppercase tracking-wide text-muted">Not in the records at all</h3>
+          <h3 className="text-sm font-semibold text-muted">Not in the records at all</h3>
           {missing.length === 0 ? (
             <p className="mt-1 text-sm text-muted">Nothing noted as missing.</p>
           ) : (

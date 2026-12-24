@@ -7,7 +7,7 @@ export function DraftLetter({ draft, values }: { draft: Draft; values: Record<st
   const byText = new Map((draft.paragraphs ?? []).map((p) => [p.text.trim(), p]))
   const blocks = draft.text.split(/\n\s*\n/)
   return (
-    <div className="rounded-card border border-line bg-white p-4 font-serif text-[15px] leading-relaxed md:p-8">
+    <div className="rounded-card bg-white shadow-card p-4 font-serif text-[15px] leading-relaxed md:p-8">
       {blocks.map((block, i) => {
         const paragraph = byText.get(block.trim())
         return (

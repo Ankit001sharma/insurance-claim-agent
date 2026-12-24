@@ -5,6 +5,7 @@ import { ErrorMessage } from '../components/ErrorMessage'
 import { Loading } from '../components/Loading'
 import { DRAFT_LABELS, showDate } from '../lib/labels'
 import { usePageTitle } from '../lib/usePageTitle'
+import { ButtonLink } from '../components/ui/Button'
 
 /** Drafts waiting for a human to approve them, newest first (order from the API). */
 export function ApprovalsPage() {
@@ -23,7 +24,7 @@ export function ApprovalsPage() {
       {approvals.data && approvals.data.length > 0 && (
         <ul className="flex flex-col gap-3">
           {approvals.data.map((a) => (
-            <li key={`${a.case_id}-${a.kind}`} className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-white p-4">
+            <li key={`${a.case_id}-${a.kind}`} className="flex flex-wrap items-center justify-between gap-3 rounded-card bg-white shadow-card p-4">
               <div className="min-w-0">
                 <p className="font-semibold">{DRAFT_LABELS[a.kind]}</p>
                 <p className="text-sm text-muted">
@@ -34,9 +35,9 @@ export function ApprovalsPage() {
                   {a.drafted_on && ` · written ${showDate(a.drafted_on)}`}
                 </p>
               </div>
-              <Link to={`/cases/${a.case_id}/drafts/${a.kind}`} className="inline-flex min-h-11 items-center rounded-lg bg-accent px-4 font-semibold text-white hover:bg-chip-blue">
+              <ButtonLink to={`/cases/${a.case_id}/drafts/${a.kind}`}>
                 Review
-              </Link>
+              </ButtonLink>
             </li>
           ))}
         </ul>

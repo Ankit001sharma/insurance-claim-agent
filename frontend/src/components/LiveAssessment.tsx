@@ -21,7 +21,7 @@ export function LiveAssessment({ caseId }: { caseId: string }) {
   }, [caseId, attempt, invalidate])
 
   return (
-    <section aria-labelledby="live-title" className="rounded-card border border-line bg-white p-4 md:p-6">
+    <section aria-labelledby="live-title" className="rounded-card bg-white shadow-card p-4 md:p-6">
       <h2 id="live-title" className="flex items-center gap-2 text-lg font-semibold">
         <Spinner label="Assessment running" /> The agents are assessing this case
       </h2>
