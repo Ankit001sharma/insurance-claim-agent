@@ -10,10 +10,9 @@ export function DecisionPanel({ assessment }: { assessment: Assessment }) {
   const rules = assessment.rules ?? []
   const problems = assessment.unresolved_problems ?? []
   return (
-    <Panel id="decision" title="Decision">
-      <p className="max-w-prose">{assessment.summary ?? 'No summary was given.'}</p>
+    <Panel id="decision" title="Grounds and rules">
       {problems.length > 0 && (
-        <div role="note" className="mt-4 rounded-lg border border-chip-amber/30 bg-chip-amber-bg p-3 text-sm text-chip-amber">
+        <div role="note" className="mb-5 rounded-lg border border-chip-amber/30 bg-chip-amber-bg p-3 text-sm text-chip-amber">
           <p className="font-semibold">Problems the team could not fix</p>
           <ul className="mt-1 list-disc pl-5">
             {problems.map((p) => (
@@ -22,7 +21,7 @@ export function DecisionPanel({ assessment }: { assessment: Assessment }) {
           </ul>
         </div>
       )}
-      <h3 className="mt-5 text-sm font-semibold text-muted">Grounds</h3>
+      <h3 className="text-sm font-semibold text-muted">Grounds</h3>
       {grounds.length === 0 ? (
         <p className="mt-2 text-sm text-muted">No grounds were given.</p>
       ) : (

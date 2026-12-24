@@ -1,20 +1,22 @@
 import { useMemo, useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { readFile, useCreateCase, useFindFacts, useHealth } from '../api/queries'
 import type { FoundFact } from '../api/types'
 import { DoctorAdvisedField } from '../components/DoctorAdvisedField'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { Field } from '../components/Field'
 import { FormSection } from '../components/FormSection'
+import { FormIndex } from '../components/FormIndex'
 import { FoundFacts } from '../components/FoundFacts'
 import { PaperUpload } from '../components/PaperUpload'
 import { SourceDrawerProvider } from '../components/SourceDrawerProvider'
 import { Spinner } from '../components/Spinner'
-import { checkForm, EMPTY_FORM, localToday, toNewCase, type CaseForm, type FormErrors } from '../lib/caseForm'
+import { checkForm, EMPTY_FORM, FORM_SECTIONS, localToday, sectionState, toNewCase, type CaseForm, type FormErrors } from '../lib/caseForm'
 import { factsFor, guessKind, MAX_PAPERS, toDocuments, toScans, type FactSources, type Paper } from '../lib/papers'
 import { usePageTitle } from '../lib/usePageTitle'
 import { ButtonLink } from '../components/ui/Button'
 import { buttonClass } from '../lib/ui'
+import { PageHeader } from '../components/ui/PageHeader'
 
 export function NewCasePage() {
   usePageTitle('New case')
@@ -87,23 +89,40 @@ export function NewCasePage() {
     create.mutate(toNewCase(form, documents, sources), { onSuccess: (created) => navigate(`/cases/${created.id}`) })
   }
 
+  const index = [
+    { id: 'papers', title: 'Your papers', state: papers.some((p) => p.state === 'read') ? ('done' as const) : ('optional' as const) },
+    ...FORM_SECTIONS.map((sec) => ({ id: `section-${sec.key}`, title: sec.title, state: sectionState(form, errors, sec.fields) })),
+  ]
+  const title = (key: string) => FORM_SECTIONS.find((sec) => sec.key === key)?.title ?? key
+
   return (
     <SourceDrawerProvider caseText="" documents={documents} scans={scans}>
     <section aria-labelledby="new-case-title">
-      <nav aria-label="Breadcrumb" className="mb-2 text-sm text-muted">
-        <Link to="/cases" className="hover:underline">Cases</Link> / New case
-      </nav>
-      <h1 id="new-case-title" className="text-2xl font-bold">New case</h1>
-      <p className="mt-1 max-w-prose text-muted">
-        Enter what the rejection letter and hospital papers say. The agents will check whether the rejection can be
-        contested; you can watch them work.
-      </p>
-      <p className="mt-2 max-w-prose text-sm text-muted">
-        Privacy: what you upload and type is read by Google's Gemini model. Names, phone numbers, email addresses,
-        and ID and policy numbers are hidden from it first; medical details are not. Use test papers only for now.
-      </p>
+      <PageHeader
+        id="new-case-title"
+        title="New case"
+        crumbs={[{ label: 'Cases', to: '/cases' }]}
+        description={
+          <>
+            <p>
+              Enter what the rejection letter and hospital papers say. The agents will check whether the rejection can be
+              contested; you can watch them work.
+            </p>
+            <p className="mt-2 text-sm">
+              Privacy: what you upload and type is read by Google's Gemini model. Names, phone numbers, email addresses,
+              and ID and policy numbers are hidden from it first; medical details are not. Use test papers only for now.
+            </p>
+          </>
+        }
+      />
 
-      <form onSubmit={submit} noValidate className="mt-6 flex flex-col gap-6">
+      <div className="mt-8 grid gap-8 lg:grid-cols-[13rem_minmax(0,1fr)]">
+      <aside className="hidden lg:block">
+        <div className="sticky top-4">
+          <FormIndex items={index} />
+        </div>
+      </aside>
+      <form onSubmit={submit} noValidate className="flex min-w-0 flex-col gap-6">
         <PaperUpload
           papers={papers}
           onAdd={addPapers}
@@ -115,7 +134,13 @@ export function NewCasePage() {
           found={facts && new Set(facts.map((f) => f.field)).size}
         />
 
-        <FormSection title="Patient">
+        <div className="flex items-center gap-4 text-sm text-muted" aria-hidden="true">
+          <span className="h-px flex-1 bg-line-strong" />
+          or type it in below
+          <span className="h-px flex-1 bg-line-strong" />
+        </div>
+
+        <FormSection id="section-patient" title={title('patient')}>
           <Field
             {...field('patient_name')}
             label="Patient's name"
@@ -123,7 +148,7 @@ export function NewCasePage() {
           />
         </FormSection>
 
-        <FormSection title="Insurer and rejection">
+        <FormSection id="section-insurer" title={title('insurer')}>
           <Field {...field('insurer')} label="Insurer" required />
           <Field
             {...field('rejection_date')}
@@ -141,7 +166,7 @@ export function NewCasePage() {
           />
         </FormSection>
 
-        <FormSection title="Hospital stay" hint="The length of stay is worked out for you from these dates and hours.">
+        <FormSection id="section-stay" title={title('stay')} hint="The length of stay is worked out for you from these dates and hours.">
           <Field {...field('admission')} label="Admission date" type="date" max={today} required />
           <Field {...field('discharge')} label="Discharge date" type="date" min={form.admission || undefined} max={today} required />
           <Field
@@ -163,11 +188,11 @@ export function NewCasePage() {
           </div>
         </FormSection>
 
-        <FormSection title="Claim">
+        <FormSection id="section-claim" title={title('claim')}>
           <Field {...field('amount_claimed_inr')} label="Amount claimed (rupees)" type="number" inputMode="decimal" min="0" />
         </FormSection>
 
-        <FormSection title="Both sides">
+        <FormSection id="section-sides" title={title('sides')}>
           <Field {...field('insurer_argument')} label="What the insurer says" multiline wide hint="Anything beyond the rejection reason, if the insurer said more." />
           <Field {...field('complainant_argument')} label="What the patient says" required multiline wide hint="Why you think the claim should be paid." />
         </FormSection>
@@ -191,6 +216,7 @@ export function NewCasePage() {
           </ButtonLink>
         </div>
       </form>
+      </div>
     </section>
     </SourceDrawerProvider>
   )

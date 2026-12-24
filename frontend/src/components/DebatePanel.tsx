@@ -10,12 +10,8 @@ export function DebatePanel({ assessment }: { assessment: Assessment }) {
   const [tab, setTab] = useState<'patient' | 'insurer'>('patient')
   const debate = assessment.debate
   const columns = {
-    patient: (
-      <DebateColumn title="Policyholder's advocate" prefix="P" side={debate?.patient} reply={debate?.rebuttals?.insurer} replier="the insurer" />
-    ),
-    insurer: (
-      <DebateColumn title="Insurer's counsel" prefix="I" side={debate?.insurer} reply={debate?.rebuttals?.patient} replier="the policyholder" />
-    ),
+    patient: <DebateColumn side="patient" prefix="P" points={debate?.patient} reply={debate?.rebuttals?.insurer} />,
+    insurer: <DebateColumn side="insurer" prefix="I" points={debate?.insurer} reply={debate?.rebuttals?.patient} />,
   }
   if (!debate) {
     return (

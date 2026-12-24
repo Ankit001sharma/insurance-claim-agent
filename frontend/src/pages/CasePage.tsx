@@ -1,5 +1,4 @@
-import { useEffect } from 'react'
-import { Link, useLocation, useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { ApiError } from '../api/client'
 import { useCase, useProgress } from '../api/queries'
 import { CaseWorkspace } from '../components/CaseWorkspace'
@@ -10,10 +9,10 @@ import { ErrorMessage } from '../components/ErrorMessage'
 import { FailedAssessment } from '../components/FailedAssessment'
 import { LiveAssessment } from '../components/LiveAssessment'
 import { Loading } from '../components/Loading'
-import { PrimaryAction } from '../components/PrimaryAction'
 import { SourceDrawerProvider } from '../components/SourceDrawerProvider'
 import { stageLabel } from '../lib/labels'
 import { usePageTitle } from '../lib/usePageTitle'
+import { PageHeader } from '../components/ui/PageHeader'
 
 export function CasePage() {
   const { id = '' } = useParams()
@@ -22,11 +21,6 @@ export function CasePage() {
   const item = query.data
   const assessing = item?.job_status === 'queued' || item?.job_status === 'running'
   const steps = useProgress(id, Boolean(item) && !assessing)
-  const { hash } = useLocation()
-  const ready = item?.job_status === 'done'
-  useEffect(() => {
-    if (hash && ready) document.getElementById(hash.slice(1))?.scrollIntoView()   // e.g. #record from the draft page
-  }, [hash, ready])
 
   if (query.isPending) return <Loading what="the case" lines={8} />
   if (query.error instanceof ApiError && query.error.status === 404) {
@@ -42,20 +36,18 @@ export function CasePage() {
   return (
     <SourceDrawerProvider documents={item.documents} caseText={item.case_text} letters={item.lifecycle?.letters}>
       <article aria-labelledby="case-title" className="flex flex-col gap-6">
-        <header className="flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0">
-            <nav aria-label="Breadcrumb" className="mb-2 text-sm text-muted">
-              <Link to="/cases" className="hover:underline">Cases</Link> / {item.id}
-            </nav>
-            <h1 id="case-title" className="text-2xl font-bold">{reason}</h1>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {item.lifecycle && <Chip tone="grey">{stageLabel(item.lifecycle.stage)}</Chip>}
-              <DecisionChip jobStatus={item.job_status} decision={item.assessment?.decision ?? null} />
-              <Chip tone="grey">{String(item.case_input.insurer ?? '')}</Chip>
-            </div>
+        <PageHeader
+          id="case-title"
+          title={reason}
+          crumbs={[{ label: 'Cases', to: '/cases' }]}
+          crumbLabel={item.id}
+        >
+          <div className="flex flex-wrap gap-2">
+            <Chip tone="grey">{String(item.case_input.insurer ?? '')}</Chip>
+            {item.lifecycle && <Chip tone="grey">{stageLabel(item.lifecycle.stage)}</Chip>}
+            {item.job_status !== 'done' && <DecisionChip jobStatus={item.job_status} decision={item.assessment?.decision ?? null} />}
           </div>
-          {item.job_status === 'done' && <PrimaryAction caseId={item.id} life={item.lifecycle} />}
-        </header>
+        </PageHeader>
 
         {assessing && <LiveAssessment caseId={item.id} />}
         {item.job_status === 'failed' && <FailedAssessment caseId={item.id} error={item.job_error} />}

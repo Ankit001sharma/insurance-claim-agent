@@ -25,7 +25,7 @@ export function NextActions({ caseId, life }: { caseId: string; life: Lifecycle 
                     {actionLabel(a.action)}
                     {a.draft && <span className="text-muted">: {DRAFT_LABELS[a.draft]}</span>}
                   </p>
-                  {recommended && <span className="text-xs font-semibold text-accent">Recommended</span>}
+                  {recommended && <span className="text-xs font-semibold text-accent-strong">Recommended</span>}
                 </div>
                 <p className="mt-1 text-sm text-muted">{involves.get(a.action) ?? a.why}</p>
                 {recommended &&
@@ -36,13 +36,13 @@ export function NextActions({ caseId, life }: { caseId: string; life: Lifecycle 
                   ))}
                 <div className="mt-1 flex flex-wrap items-center gap-3">
                   {a.action === 'approve_draft' && a.draft ? (
-                    <Link to={`/cases/${caseId}/drafts/${a.draft}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-accent underline">
+                    <Link to={`/cases/${caseId}/drafts/${a.draft}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-accent-strong underline">
                       Open the draft
                     </Link>
                   ) : (
-                    <a href="#record" className="inline-flex min-h-11 items-center text-sm font-semibold text-accent underline">
+                    <Link to={{ hash: 'record' }} className="inline-flex min-h-11 items-center text-sm font-semibold text-accent-strong underline">
                       Record it when done
-                    </a>
+                    </Link>
                   )}
                   <RuleLink rule={a.rule} />
                 </div>

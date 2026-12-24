@@ -24,7 +24,7 @@ export function ReminderSettings() {
   return (
     <section aria-labelledby="reminders-title" className="flex flex-col gap-3">
       <div>
-        <h2 id="reminders-title" className="text-xl font-bold">Email reminders</h2>
+        <h2 id="reminders-title" className="text-xl font-semibold">Email reminders</h2>
         <p className="mt-1 text-muted">
           An email before your deadlines, and when any deadline passes. It names the case, insurer and date only:
           no medical details.
@@ -45,7 +45,7 @@ export function ReminderSettings() {
               </p>
             </div>
           )}
-          <dl className="rounded-card bg-white shadow-card px-4 md:px-6">
+          <dl className="rounded-card bg-white px-5 shadow-card md:px-7">
             <SettingsRow term="Sent to">{r.to.length ? r.to.join(', ') : <span className="text-muted">Nobody yet</span>}</SettingsRow>
             <SettingsRow term="Sent from">
               {r.sender || <span className="text-muted">Not set</span>}

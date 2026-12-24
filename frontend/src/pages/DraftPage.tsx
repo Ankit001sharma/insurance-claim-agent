@@ -13,6 +13,7 @@ import { SourceDrawerProvider } from '../components/SourceDrawerProvider'
 import { fillBlanks } from '../lib/blanks'
 import { DRAFT_LABELS, showDate } from '../lib/labels'
 import { usePageTitle } from '../lib/usePageTitle'
+import { PageHeader } from '../components/ui/PageHeader'
 
 export function DraftPage() {
   const { id = '', kind = '' } = useParams()
@@ -20,12 +21,7 @@ export function DraftPage() {
   const [values, setValues] = useState<Record<string, string>>({})
   const title = DRAFT_LABELS[kind] ?? 'Draft'
   usePageTitle(`${title} (${id})`)
-  const crumbs = (
-    <nav aria-label="Breadcrumb" className="mb-2 text-sm text-muted">
-      <Link to="/cases" className="hover:underline">Cases</Link> /{' '}
-      <Link to={`/cases/${id}`} className="hover:underline">{id}</Link> / {title}
-    </nav>
-  )
+  const crumbs = [{ label: 'Cases', to: '/cases' }, { label: id, to: `/cases/${id}` }]
 
   if (query.isPending) return <Loading what="the draft" lines={8} />
   if (query.isError) return <ErrorMessage error={query.error} onRetry={() => query.refetch()} />
@@ -35,7 +31,7 @@ export function DraftPage() {
   if (!draft) {
     return (
       <>
-        {crumbs}
+        <PageHeader id="draft-title" title={title} crumbs={crumbs} className="mb-6" />
         <Empty title={`No ${title.toLowerCase()} yet`}>
           <p>A draft is written when the case reaches the step that needs it.</p>
           <Link to={`/cases/${id}`} className="mt-3 inline-flex min-h-11 items-center text-accent underline">Back to the case</Link>
@@ -47,17 +43,15 @@ export function DraftPage() {
   return (
     <SourceDrawerProvider documents={item.documents} caseText={item.case_text} letters={life?.letters}>
       <article aria-labelledby="draft-title" className="flex flex-col gap-6">
-        <header>
-          {crumbs}
-          <h1 id="draft-title" className="text-2xl font-bold">{title}</h1>
-          <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+        <PageHeader id="draft-title" title={title} crumbs={crumbs}>
+          <div className="flex flex-wrap items-center gap-2 text-sm">
             <Chip tone={draft.status === 'approved' ? 'green' : 'amber'}>{draft.status === 'approved' ? 'Approved' : 'Waiting for your approval'}</Chip>
             <Chip tone="grey">Version {draft.version}</Chip>
             {draft.drafted_on && <span className="text-muted">Written {showDate(draft.drafted_on)}</span>}
           </div>
-        </header>
+        </PageHeader>
         {(draft.problems ?? []).length > 0 && (
-          <div role="note" className="rounded-lg bg-chip-amber-bg p-3 text-sm text-chip-amber">
+          <div role="note" className="rounded-card bg-chip-amber-bg p-4 text-sm text-chip-amber">
             <p className="font-semibold">Check before approving</p>
             <ul className="list-disc pl-5">
               {(draft.problems ?? []).map((p) => (
@@ -66,12 +60,12 @@ export function DraftPage() {
             </ul>
           </div>
         )}
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-          <div className="flex min-w-0 flex-col gap-4">
+        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_18rem]">
+          <div className="flex min-w-0 flex-col gap-6">
             <DraftLetter draft={draft} values={values} />
             {(draft.removed ?? []).length > 0 && (
-              <section aria-labelledby="removed-title" className="rounded-card bg-chip-grey-bg p-4 text-sm">
-                <h2 id="removed-title" className="font-semibold">Left out because no source supports them</h2>
+              <section aria-labelledby="removed-title" className="mx-auto w-full max-w-3xl rounded-card bg-chip-grey-bg p-4 text-sm">
+                <h2 id="removed-title" className="font-sans font-semibold">Left out because no source supports them</h2>
                 <ul className="mt-2 flex flex-col gap-2">
                   {(draft.removed ?? []).map((r, i) => (
                     <li key={i}>
@@ -83,15 +77,17 @@ export function DraftPage() {
               </section>
             )}
           </div>
-          <div className="flex flex-col gap-4">
-            <DraftReviewActions caseId={id} draft={draft} letter={letter} values={values} canAct={Boolean(life?.waiting)} />
-            <BlankFields
-              blanks={draft.placeholders_left ?? []}
-              values={values}
-              onChange={(blank, value) => setValues((v) => ({ ...v, [blank]: value }))}
-            />
-          </div>
+          {(draft.placeholders_left ?? []).length > 0 && (
+            <div className="xl:sticky xl:top-4 xl:self-start">
+              <BlankFields
+                blanks={draft.placeholders_left ?? []}
+                values={values}
+                onChange={(blank, value) => setValues((v) => ({ ...v, [blank]: value }))}
+              />
+            </div>
+          )}
         </div>
+        <DraftReviewActions caseId={id} draft={draft} letter={letter} values={values} canAct={Boolean(life?.waiting)} />
       </article>
     </SourceDrawerProvider>
   )

@@ -1,12 +1,13 @@
-import { Link } from 'react-router-dom'
+import { ButtonLink } from '../components/ui/Button'
 import { usePageTitle } from '../lib/usePageTitle'
+import { PageHeader } from '../components/ui/PageHeader'
 
 export function NotFoundPage() {
   usePageTitle('Page not found')
   return (
-    <section className="text-center">
-      <h1 className="text-2xl font-bold">Page not found</h1>
-      <Link to="/cases" className="mt-4 inline-flex min-h-11 items-center text-accent underline">Go to cases</Link>
+    <section aria-labelledby="not-found-title" className="flex flex-col items-start gap-4">
+      <PageHeader id="not-found-title" title="Page not found" description="The link may be old, or the case may have been removed." />
+      <ButtonLink to="/cases" variant="secondary">Go to cases</ButtonLink>
     </section>
   )
 }

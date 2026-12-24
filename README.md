@@ -6,6 +6,29 @@ Insurance Ombudsman. Every argument is backed by a quote from the policy, the re
 records, and code checks every quote. See CLAUDE.md for the rules, PROGRESS.md for status and results,
 docs/BUILD_PLAN.md for the plan.
 
+![A case page: the team's decision "Worth contesting", the claim amount and time in hospital, the tabs for evidence, debate and letters, and the path from the insurer to the Ombudsman](docs/screenshots/case-overview.png)
+
+**Try the sample case:** with the web app running, open `/demo`, or `/welcome` for the front page. Neither
+needs a sign-in, and both run only on bundled synthetic data: they never call the API.
+
+- **A team of agents, not one answer.** Policy researcher, medical evidence, an advocate for each side, a
+  judge and a verifier work on one shared case file. You can read each side's argument and every step they took.
+- **Every claim cited.** Each point carries the document, page and exact words. Code checks every quote, and the
+  verifier blocks any claim without one.
+- **Can say "this rejection looks valid".** It says so, and why, instead of contesting every case.
+- **Dates in code, not AI.** Deadlines, amounts and eligibility come from `backend/rules/`, each tied to its rule
+  (Ombudsman Rules 2017, IRDAI circulars) and the rule's effective date.
+- **Sees the case through.** It drafts the complaint to the insurer, then to the Ombudsman, reads the insurer's
+  reply, and keeps every deadline. You approve every letter and send it yourself.
+- **Start from your papers.** Upload the rejection letter, discharge summary and bill; the facts found are
+  proposed with their quotes, and you accept each one.
+
+| The two sides, argued | A letter you approve | A rejection that looks valid |
+|---|---|---|
+| ![Debate tab: the policyholder's and the insurer's points, each with citations, and the replies as a thread](docs/screenshots/case-debate.png) | ![Draft complaint shown as a letter, with blanks to fill in and Approve, Copy and Download buttons](docs/screenshots/draft.png) | ![A case where the team's decision is "This rejection looks valid"](docs/screenshots/case-looks-valid.png) |
+
+More in [docs/screenshots/](docs/screenshots/), including phone sizes.
+
 ## First-time setup (Windows)
 1. Install Python 3.12 (3.14 works) and Git.
 2. In this folder:
@@ -98,6 +121,14 @@ scans and clear photos work; handwriting does not. Scans are read on this machin
 by a model. With real agents, "Find the facts" is one model call, and the papers'
 text goes to the model provider: never upload real medical records on the free tier.
 
+The public pages need no API: `/welcome` is static, and `/demo` answers from `frontend/src/demo/demo.json`,
+five synthetic cases made by the real API on fake agents (no model calls, nothing in `data/app`). After changing
+the API or the agents' output, remake it and the screenshots:
+```
+python scripts\make_demo_case.py     # tests/test_demo_bundle.py fails while it is out of date
+cd frontend; npm run screenshots     # docs/screenshots/ and the welcome page's pictures (uses Microsoft Edge)
+```
+
 After changing the API, regenerate the frontend's types with `python scripts/api_types.py` (no server needed);
 CI fails if they are out of date.
 
@@ -120,7 +151,7 @@ Reports are saved in `evals\runs\`. A team run costs 13-17 calls per case (24 de
 so it may need two days on the free tier; `--resume` continues).
 
 ## Layout
-- `frontend/` the web app (React + Vite + TypeScript); see `frontend/README.md`
+- `frontend/` the web app (React + Vite + TypeScript); see `frontend/README.md`. `src/demo/` is the public sample
 - `backend/api/` the HTTP API (FastAPI): routes, schemas, background jobs; `backend/store.py` its SQLite store
 - `backend/agents/` the agents and their prompts (`prompts/*.md`); `fake.py` for runs without a model
 - `backend/graph/` the team graph and the case lifecycle

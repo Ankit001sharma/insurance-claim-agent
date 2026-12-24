@@ -17,8 +17,8 @@ export function PrimaryAction({ caseId, life }: { caseId: string; life: Lifecycl
     )
   }
   return (
-    <a href={first.action === 'review_assessment' ? '#decision' : '#record'} className={CLASS}>
+    <Link to={{ hash: first.action === 'review_assessment' ? 'decision' : 'record' }} className={CLASS}>
       {actionLabel(first.action)}
-    </a>
+    </Link>
   )
 }

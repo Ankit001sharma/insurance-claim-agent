@@ -4,6 +4,9 @@ import type { CaseForm } from './caseForm'
 
 export const MAX_PAPERS = 10
 
+/** File types the API reads (backend/api/routes/documents.py). */
+export const PAPER_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp']
+
 export const PAPER_KINDS: Record<DocumentKind, string> = {
   rejection_letter: 'Rejection letter',
   discharge_summary: 'Discharge summary',

@@ -1,13 +1,13 @@
 import type { NextDeadline } from '../api/types'
+import { urgency } from '../lib/cases'
 import { showDate } from '../lib/labels'
-
-const WARN_DAYS = 30
 
 /** Next deadline with days left: red when overdue, amber under 30 days. Days come from the API. */
 export function DeadlineText({ deadline }: { deadline?: NextDeadline | null }) {
   if (!deadline) return <span className="text-muted">None open</span>
-  const overdue = deadline.status === 'overdue'
-  const soon = !overdue && (deadline.days_left ?? WARN_DAYS) < WARN_DAYS
+  const level = urgency(deadline)
+  const overdue = level === 'overdue'
+  const soon = level === 'soon'
   const colour = overdue ? 'text-chip-red font-semibold' : soon ? 'text-chip-amber font-semibold' : 'text-ink'
   const days = overdue
     ? `${deadline.days_late} day${deadline.days_late === 1 ? '' : 's'} overdue`

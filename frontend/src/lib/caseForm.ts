@@ -99,3 +99,30 @@ export function localToday(): string {
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
 }
+
+export type SectionState = 'done' | 'todo' | 'optional' | 'error'
+
+/** The form's sections, in order, with the fields each holds (for the section index beside the form). */
+export const FORM_SECTIONS: { key: string; title: string; fields: (keyof CaseForm)[] }[] = [
+  { key: 'patient', title: 'Patient', fields: ['patient_name'] },
+  { key: 'insurer', title: 'Insurer and rejection', fields: ['insurer', 'rejection_date', 'rejection_reason_as_written'] },
+  {
+    key: 'stay',
+    title: 'Hospital stay',
+    fields: ['admission', 'discharge', 'hours_in_hospital', 'diagnosis', 'treatment_given', 'doctor_advised_admission'],
+  },
+  { key: 'claim', title: 'Claim', fields: ['amount_claimed_inr'] },
+  { key: 'sides', title: 'Both sides', fields: ['insurer_argument', 'complainant_argument'] },
+]
+
+const REQUIRED_FIELDS = new Set(REQUIRED.map(([field]) => field))
+
+/** Whether a section is filled in: its required fields have something in them (the full check runs on submit).
+ *  A section with no required field is "optional" until something is typed in it. */
+export function sectionState(form: CaseForm, errors: FormErrors, fields: (keyof CaseForm)[]): SectionState {
+  if (fields.some((f) => errors[f])) return 'error'
+  const filled = (f: keyof CaseForm) => f !== 'doctor_advised_admission' && form[f].trim() !== ''
+  const required = fields.filter((f) => REQUIRED_FIELDS.has(f))
+  if (required.length === 0) return fields.some(filled) ? 'done' : 'optional'
+  return required.every(filled) ? 'done' : 'todo'
+}

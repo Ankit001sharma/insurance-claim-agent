@@ -708,6 +708,162 @@ Done when: the owner's approved batches are fixed, each with a test that failed 
   Playwright screenshots (session 7).
 - Next: session 2, the app shell (navy sidebar with icons, PageHeader, phone drawer).
 
+## 24 Dec - UI redesign, session 2: the app shell
+- Navy sidebar (SideNav.tsx): product mark (Brand.tsx), lucide-react icons, Approvals count badge, Settings
+  pinned at the bottom. Agent traces left the nav; Settings has a row linking to it (its page's breadcrumb
+  goes back to Settings). New tokens sidebar-text / sidebar-muted / sidebar-accent; `.on-navy` swaps the
+  focus outline to the light teal so it shows on navy. Every pair on navy is 5.47:1 or better.
+- Header.tsx is now the phone-only top bar (mark plus menu button). PhoneMenu.tsx is the slide-over: a native
+  modal <dialog>, so the page behind is inert and Esc closes it; the close button gets focus, the browser
+  returns it to the menu button; a backdrop click, a link, or widening past 768px also closes it.
+- New components/ui/PageHeader.tsx (breadcrumbs as an <ol> with aria-current, h1, description, details,
+  actions that drop under the title on narrow screens), used by every page in the layout. Login keeps its
+  own (session 6). NoticeBar: same text, now a quiet line at the foot of the main column. Skip link added.
+- Checked: tsc, oxlint, build clean; 389 passed / 14 skipped. A Playwright script in the scratchpad (not in
+  the repo; Edge, fake-mode API on 8317, preview on 4317, data/app untouched) took screenshots of 8 pages at
+  1280 and a true 390px, and passed 15 checks: no sideways scroll at either width; the drawer opens with
+  focus on Close, keeps Tab inside, closes on Esc / link / backdrop / widening, and returns focus to the
+  menu button; the skip link comes first; the current link has aria-current.
+- Next: session 3, the cases home (Stat cards, filter tabs, clickable rows, empty state).
+
+## 24 Dec - UI redesign, session 3: the cases home
+- CasesPage: four overview cards (open cases, drafts to approve, due within 30 days, overdue), counted from
+  fields the API returns (stage, approvals_pending, next_deadline status and days left); the browser does
+  no date maths. Cards with something in them link to Approvals or Deadlines.
+- Filter tabs All / Needs you / Waiting on others / Closed, each with its count; the choice is in the URL
+  (?view=needs_you), so it survives reload and can be linked. "Waiting on others" instead of the plan's
+  "Waiting on insurer": it also holds cases with the agents or the Ombudsman. Grouping (lib/cases.ts
+  caseView, display only): closed stages; failed run, draft to approve, overdue deadline, or stage new /
+  rejected / insurer_replied = needs you; everything else waits.
+- CaseTable: the whole row opens the case (the link around insurer and case id stays the keyboard way in);
+  insurer initials avatar (InsurerAvatar, colour from the name); drafts to approve as an amber chip;
+  urgency = a red or amber left edge plus an icon (UrgencyMark), so it is not colour alone. CaseCard (phones)
+  has the same parts. urgency() and WARN_DAYS moved to lib/cases.ts; DeadlineText uses them.
+- Empty state: "No cases yet" with the three steps (enter the rejection, the agents investigate and may say
+  it looks valid, you approve and send) and the New case button. Empty tab: one line saying so.
+- New shared pieces: components/ui/Stat.tsx, ui/IconBadge.tsx; tone colours now in lib/ui.ts TONE_CLASS
+  (Chip uses it too).
+- Checked: tsc, oxlint, build clean; 389 passed / 14 skipped. Scratch fake-mode API (8317, temporary
+  folders, data/app untouched) with 0, 1 and 6 synthetic cases (rejected, complaint sent and overdue, at the
+  Ombudsman with 27 days left, closed, drafts waiting); Playwright in Edge at 1280 and 390: no sideways
+  scroll; each tab shows the right rows and sets the URL; ?view=closed opens on Closed; arrow keys move
+  between tabs; clicking a row's reason cell opens the case.
+- Next: session 4, the case page (VerdictHero, tabs, sticky right rail).
+
+## 24 Dec - UI redesign, session 4: the case page
+- VerdictHero.tsx replaces the four summary cards and the header's decision chip and button: "Worth
+  contesting" (teal) or "This rejection looks valid" (slate), confidence, the judge's summary, the primary
+  action, then amount, time in hospital and next deadline (all from the API). The header keeps insurer and
+  stage chips. DecisionPanel is now "Grounds and rules" (problems first; the summary moved to the hero).
+- CaseWorkspace: tabs Overview / Evidence (count) / Debate (count) / Letters & record / Agent activity /
+  Case facts. The URL hash is the tab (lib/caseTabs.ts): #evidence etc., and the old section anchors still
+  work and scroll to their section: #decision (Overview), #record and #deadlines and #documents (Letters),
+  #agents (Activity). No tab state of its own, so Back/Forward and the same link twice behave. Every panel
+  stays mounted (hidden when not chosen), so a half-typed event survives a tab switch. PrimaryAction and
+  Next actions use router links for #record / #decision. Tabs.tsx has an "underline" variant for this.
+- Right column (Path to resolution + Next actions) is sticky from 1280px up; below that it stacks after the
+  tabs, and the path shows as a horizontal strip (PathStrip) under the verdict. Changed from the plan's
+  1024px: at 1024 the tab column would be 328px wide.
+- Debate: each side has its colour and icon (policyholder blue, insurer rose; lib/debate.ts), coloured left
+  edge, the other side's reply indented under each point as a thread, "Conceded by ..." as a green banner.
+- Evidence: each group with an icon, colour and count; quotes in the serif. Side by side only from 1536px
+  (at 1280 the column is ~600px, too narrow for three); stacked below that.
+- Agent activity: timeline with each agent's icon on the line (lib/agentIcons.ts). AgentBadge,
+  SummaryCards and SummaryCard removed (no longer used).
+- Checked: tsc, oxlint, build clean; 389 passed / 14 skipped. Playwright in Edge against the scratch
+  fake-mode API (data/app untouched; scratch-only patch so a reason with "evaluation" gets the canned
+  "looks valid" answer): every tab renders; 9 citations each open the source drawer and Esc closes it;
+  #record, #deadlines, #decision, #debate, #agents land on the right tab with the section in view; "Record
+  it when done" works twice; primary actions go to #record, #decision or the draft; arrow keys move tabs;
+  rail stays in view while scrolling; 390px: no sideways scroll, #record works, the path strip fits.
+- Next: session 5, the new case form (section index, drop zone).
+
+## 24 Dec - UI redesign, session 5: the new case form
+- NewCasePage: from 1024px a sticky section index on the left (FormIndex.tsx): Your papers, Patient,
+  Insurer and rejection, Hospital stay, Claim, Both sides. Each is ticked when its required fields have
+  something in them, shows a red mark when a field in it has an error, and says "Optional" for sections with
+  no required field; "N sections to finish" / "Ready to create" on top; each item links to its section.
+  Hidden on phones. Sections and fields: lib/caseForm.ts FORM_SECTIONS / sectionState (display only; the
+  checks on submit are unchanged).
+- PaperUpload is now a drop zone (drag files in, or "Choose files"), with an "or type it in below" divider
+  under it. Files of another type are named and left out (PAPER_TYPES in lib/papers.ts, the types
+  documents.py accepts). The made-up-papers warning stays.
+- Unchanged: field labels, validation, privacy notes and the request sent to the API. Doctor-advised options
+  use the stronger input border.
+- Checked: tsc, oxlint, build clean; 389 passed / 14 skipped. Playwright in Edge against the scratch
+  fake-mode API (data/app untouched), with the synthetic papers in data/synthetic_docs: an empty submit
+  focuses the first error and marks 3 sections; typing ticks them to "Ready to create"; index links jump;
+  the typed case is created and assessed. Upload: 3 PDFs and a .txt (named and left out), facts found
+  (10 fields), "Use this" on each, case created with its papers listed. Drag and drop adds a paper and
+  highlights the zone. 390px: index hidden, no sideways scroll, upload and submit work.
+- Next: session 6, the remaining pages (draft as a paper letter with a sticky action bar, Approvals,
+  Deadlines timeline, Rules, Settings, split-screen login).
+
+## 24 Dec - UI redesign, session 6: the remaining pages
+- Draft page: the letter is a sheet of paper (serif, page shadow, centred). A blank still to fill looks
+  like a field and takes you to its input (blankId in lib/blanks.ts); filled ones show the value in green.
+  "Fill in before sending" sits beside the letter from 1280px (sticky). DraftReviewActions is now one bar
+  under the letter, sticky at the bottom of the screen from 768px: status (waiting / approved with the
+  "Record it" link), Ask for changes, Copy, Download .txt, Word (.docx), Approve. Same rules as before:
+  Word only after approval, nothing sent for the user.
+- Deadlines: grouped Overdue / This week (7 days or fewer left, the API's count) / Later, each on a
+  timeline with the date large. Approvals: each draft with an icon. Rules: larger cards, two-column word
+  lists, source passages in the serif. Settings and reminders: spacing matched to the other cards.
+- Login: split screen. Navy brand panel (what the app does and three points: every claim cited, dates and
+  amounts by code, you approve and send) and the form on the right; on phones the panel shortens above it.
+- Checked: tsc, oxlint, build clean; 389 passed / 14 skipped. Playwright in Edge against the scratch
+  fake-mode API (temporary folder, data/app untouched), at 1280 and 390, the Day 24 flow end to end:
+  create a case, open the draft, a blank in the letter focuses its field, fill blanks, Copy, .txt download,
+  Word disabled until approval, Approve, .docx download, "Record it" opens Letters, record the complaint
+  sent, paste the insurer's reply and confirm it, the Ombudsman draft waits in Approvals and is approved,
+  record Ombudsman filed, award received (allowed) and complied, and the case shows "Closed: paid". With a
+  scratch password set: opening /cases signed out goes to the sign-in page, a wrong password shows the error,
+  signing in returns to the cases list. No sideways scroll at 390.
+- Next: session 7, the showcase (/welcome, the /demo sample case, Playwright screenshots, README).
+
+## 24 Dec - UI redesign, session 7: the showcase
+- `/welcome`: a public front page, static (no API calls). It has a navy hero with a screenshot, "How the agent
+  team works" (four steps: investigate, argue both sides, decide, see it through, with each agent's job), the
+  three trust points (now shared with the sign-in page: `lib/trust.ts`) plus "it can say the rejection looks
+  valid", two screenshots, and links to the sample and to sign-in. `/` now goes to `/welcome` for a visitor
+  when a password is set, otherwise to `/cases` (`RootRedirect`, from `/api/health`).
+- `/demo`: the real app under the base path /demo, with no network. `api()` has an offline hook
+  (`serveOffline`). `src/demo/DemoApp.tsx` (lazy-loaded only on /demo, about 14 kB gzipped) answers each GET
+  from `src/demo/demo.json` and refuses every change with "This is a sample case…". A banner says "Sample
+  case, synthetic data", made-up people, shown as on 14 Feb 2025, test-agent wording; it links About and Sign
+  in. The sign-in page links to the sample too.
+- `scripts/make_demo_case.py` makes the bundle with the real API on fake agents (the owner chose the canned
+  answer: no model calls, no quota), a temporary store and `X-Simulated-Today: 2025-02-14`. It has five cases:
+  - CF-0001 is made the way the New case page makes one: the three papers in `data/synthetic_docs`, read by
+    the API, with the facts accepted. Two values the fake reader cuts at a line break are typed in full. The
+    complaint draft is waiting for approval.
+  - Sahyadri: the insurer did not reply in time, and the Ombudsman draft is ready.
+  - Kaveri: "this rejection looks valid". The fake answer is "accept" when the reason says "evaluation only".
+  - Ganga: at the Ombudsman.
+  - Narmada: closed, paid.
+
+  The insurers are made-up names. Before writing, the bundle is checked: no email, phone, Aadhaar or PAN; each
+  paper says "SYNTHETIC TEST DOCUMENT"; the patient's name is the synthetic one. Clock times are fixed, so the
+  output is the same on every run. `--check` fails when the bundle is out of date, and
+  `tests/test_demo_bundle.py` runs it in its own process.
+- `npm run screenshots` (`frontend/scripts/screenshots.mjs`, `@playwright/test`, Edge by default):
+  - starts Vite on 127.0.0.1:4317 with the API proxy pointed at a closed port;
+  - takes /demo (list, case Overview, Debate, the "looks valid" case, the draft) and /welcome, at 1280 and
+    some at 390;
+  - writes `docs/screenshots/*.png` and the welcome page's `public/screenshots/*.jpg`;
+  - fails if any of these pages calls `/api`.
+
+  README: hero screenshot, "Try the sample case", feature list, three screenshots, how to remake the sample.
+- Checked: tsc, oxlint, build clean; ruff clean; 391 passed / 14 skipped (2 new: the bundle is up to date, and the personal-details check catches each kind). Playwright in Edge, with a scratch password
+  set on the scratch API (data/app untouched), at 1280 and 390:
+  - `/` signed out goes to /welcome, and /welcome makes 0 `/api` calls;
+  - "See a sample case" opens /demo/cases/CF-0001 with the banner, and every case tab has content;
+  - 54 citations opened their source;
+  - Approve is refused with the sample message;
+  - /demo, the closed filter, CF-0003, CF-0004, Approvals, Deadlines, Rules, Settings and New case all render;
+  - the whole sample made 0 `/api` calls, with no console errors;
+  - signing in from the banner opens the real app with no banner, and `/` then goes to /cases.
+
 ## Log
 - 14 Dec: first full run 79.2%. Fixes: required document citations, self-correction loop, stay hours by code.
 - 11 Dec: repo created (github.com/Ankit001sharma/insurance-claim-agent). Source files renamed. Day 6 done.

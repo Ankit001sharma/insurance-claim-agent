@@ -12,3 +12,8 @@ export function blankLabel(blank: string): string {
   const inner = blank.slice(1, -1).toLowerCase()
   return inner.charAt(0).toUpperCase() + inner.slice(1)
 }
+
+/** id of the input for a blank, so the blank in the letter can take you to it. */
+export function blankId(blank: string): string {
+  return `blank-${blank.slice(1, -1).toLowerCase().replace(/\W+/g, '-')}`
+}

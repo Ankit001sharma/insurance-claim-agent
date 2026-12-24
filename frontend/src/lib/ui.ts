@@ -1,3 +1,4 @@
+import type { Tone } from './labels'
 // Shared class strings for the design primitives (components/ui/). Styling only.
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger'
@@ -24,4 +25,15 @@ export const CARD = 'rounded-card bg-white shadow-card'
 /** Props for the panel a tab of <Tabs id=...> controls. */
 export function tabPanel(id: string, key: string) {
   return { id: `${id}-panel-${key}`, role: 'tabpanel', 'aria-labelledby': `${id}-tab-${key}` } as const
+}
+
+/** Tint background with matching text, for each tone (every pair at least 4.5:1). */
+export const TONE_CLASS: Record<Tone, string> = {
+  accent: 'bg-accent-tint text-accent-strong',
+  blue: 'bg-chip-blue-bg text-chip-blue',
+  rose: 'bg-chip-rose-bg text-chip-rose',
+  amber: 'bg-chip-amber-bg text-chip-amber',
+  red: 'bg-chip-red-bg text-chip-red',
+  green: 'bg-chip-green-bg text-chip-green',
+  grey: 'bg-chip-grey-bg text-chip-grey',
 }

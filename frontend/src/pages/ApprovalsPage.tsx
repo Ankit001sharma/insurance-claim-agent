@@ -5,7 +5,10 @@ import { ErrorMessage } from '../components/ErrorMessage'
 import { Loading } from '../components/Loading'
 import { DRAFT_LABELS, showDate } from '../lib/labels'
 import { usePageTitle } from '../lib/usePageTitle'
+import { FileText } from 'lucide-react'
 import { ButtonLink } from '../components/ui/Button'
+import { IconBadge } from '../components/ui/IconBadge'
+import { PageHeader } from '../components/ui/PageHeader'
 
 /** Drafts waiting for a human to approve them, newest first (order from the API). */
 export function ApprovalsPage() {
@@ -13,7 +16,7 @@ export function ApprovalsPage() {
   const approvals = useApprovals()
   return (
     <section aria-labelledby="approvals-title">
-      <h1 id="approvals-title" className="mb-6 text-2xl font-bold">Approvals</h1>
+      <PageHeader id="approvals-title" title="Approvals" description="Letters drafted for your cases, waiting for you to read and approve them." className="mb-6" />
       {approvals.isPending && <Loading what="approvals" />}
       {approvals.isError && <ErrorMessage error={approvals.error} onRetry={() => approvals.refetch()} />}
       {approvals.data?.length === 0 && (
@@ -24,11 +27,12 @@ export function ApprovalsPage() {
       {approvals.data && approvals.data.length > 0 && (
         <ul className="flex flex-col gap-3">
           {approvals.data.map((a) => (
-            <li key={`${a.case_id}-${a.kind}`} className="flex flex-wrap items-center justify-between gap-3 rounded-card bg-white shadow-card p-4">
-              <div className="min-w-0">
+            <li key={`${a.case_id}-${a.kind}`} className="flex flex-wrap items-center gap-4 rounded-card bg-white p-4 shadow-card md:p-5">
+              <IconBadge icon={FileText} tone="amber" />
+              <div className="min-w-0 flex-1">
                 <p className="font-semibold">{DRAFT_LABELS[a.kind]}</p>
                 <p className="text-sm text-muted">
-                  <Link to={`/cases/${a.case_id}`} className="text-accent hover:underline">{a.case_id}</Link> · {a.case_title}
+                  <Link to={`/cases/${a.case_id}`} className="font-medium text-accent-strong hover:underline">{a.case_id}</Link> · {a.case_title}
                 </p>
                 <p className="text-xs text-muted">
                   Version {a.version}

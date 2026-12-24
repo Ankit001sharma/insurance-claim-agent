@@ -1,24 +1,21 @@
-import { Link } from 'react-router-dom'
-import { ShieldIcon } from './ShieldIcon'
+import { Menu } from 'lucide-react'
+import { Brand } from './Brand'
 
+/** Phone-only top bar: the product mark and the menu button. On wider screens the sidebar carries the mark. */
 export function Header({ menuOpen, onMenu }: { menuOpen: boolean; onMenu: () => void }) {
   return (
-    <header className="flex h-14 shrink-0 items-center justify-between border-b border-line bg-white px-4">
-      <Link to="/cases" className="flex min-h-11 items-center gap-2 text-accent">
-        <ShieldIcon />
-        <span className="font-display text-lg font-bold text-ink">Claim Fighter</span>
-      </Link>
+    <header className="on-navy flex h-14 shrink-0 items-center justify-between bg-sidebar px-4 md:hidden">
+      <Brand />
       <button
         type="button"
         onClick={onMenu}
         aria-expanded={menuOpen}
         aria-controls="phone-menu"
-        className="flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-line md:hidden"
+        aria-haspopup="dialog"
+        className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-white hover:bg-white/10"
       >
-        <span className="sr-only">{menuOpen ? 'Close menu' : 'Open menu'}</span>
-        <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true">
-          {menuOpen ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
-        </svg>
+        <span className="sr-only">Open menu</span>
+        <Menu aria-hidden="true" className="size-6" />
       </button>
     </header>
   )

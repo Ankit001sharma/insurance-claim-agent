@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { goToSignIn } from '../api/client'
 import { useHealth, useSignOut } from '../api/queries'
 import { ErrorMessage } from '../components/ErrorMessage'
@@ -7,6 +8,7 @@ import { ReminderSettings } from '../components/ReminderSettings'
 import { showDate } from '../lib/labels'
 import { usePageTitle } from '../lib/usePageTitle'
 import { buttonClass } from '../lib/ui'
+import { PageHeader } from '../components/ui/PageHeader'
 
 /** Read-only: how this server is set up (from /api/health). Settings are changed in .env or on Cloud Run. */
 export function SettingsPage() {
@@ -17,10 +19,11 @@ export function SettingsPage() {
 
   return (
     <section aria-labelledby="settings-title" className="flex max-w-3xl flex-col gap-6">
-      <div>
-        <h1 id="settings-title" className="text-2xl font-bold">Settings</h1>
-        <p className="mt-1 text-muted">How this server is set up. These are read-only here; they are changed where the app runs.</p>
-      </div>
+      <PageHeader
+        id="settings-title"
+        title="Settings"
+        description="How this server is set up. These are read-only here; they are changed where the app runs."
+      />
       {health.isPending && <Loading what="settings" />}
       {health.isError && <ErrorMessage error={health.error} onRetry={() => health.refetch()} />}
       {h && (
@@ -34,7 +37,7 @@ export function SettingsPage() {
               </p>
             </div>
           )}
-          <dl className="rounded-card bg-white shadow-card px-4 md:px-6">
+          <dl className="rounded-card bg-white px-5 shadow-card md:px-7">
             <SettingsRow term="Agents">
               {h.fake_agents ? 'Fake agents: canned answers, no model calls (for trying the app)' : 'Real agents'}
             </SettingsRow>
@@ -60,6 +63,9 @@ export function SettingsPage() {
                 : h.storage === 'postgres'
                   ? 'Saved in a Postgres database (kept when the server restarts)'
                   : 'Saved on this computer, in data/app/'}
+            </SettingsRow>
+            <SettingsRow term="Agent traces">
+              <Link to="/traces" className="text-accent-strong underline hover:text-accent">Open agent traces</Link>
             </SettingsRow>
             <SettingsRow term="Sign-in">
               {h.password_required ? 'Password protected' : 'No password (local development only)'}

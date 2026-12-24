@@ -15,7 +15,7 @@ export function DoctorAdvisedField({ value, onChange }: { value: CaseForm['docto
           <label
             key={option.value}
             className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 ${
-              value === option.value ? 'border-accent bg-accent-tint text-accent-strong' : 'border-line'
+              value === option.value ? 'border-accent bg-accent-tint text-accent-strong' : 'border-line-strong'
             }`}
           >
             <input

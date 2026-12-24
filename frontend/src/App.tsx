@@ -1,5 +1,6 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Route, Routes } from 'react-router-dom'
 import { Layout } from './components/Layout'
+import { RootRedirect } from './components/RootRedirect'
 import { ApprovalsPage } from './pages/ApprovalsPage'
 import { CasePage } from './pages/CasePage'
 import { CasesPage } from './pages/CasesPage'
@@ -11,13 +12,15 @@ import { NewCasePage } from './pages/NewCasePage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { RulesPage } from './pages/RulesPage'
 import { SettingsPage } from './pages/SettingsPage'
+import { WelcomePage } from './pages/WelcomePage'
 
 export default function App() {
   return (
     <Routes>
+      <Route index element={<RootRedirect />} />
       <Route path="login" element={<LoginPage />} />
+      <Route path="welcome" element={<WelcomePage />} />
       <Route element={<Layout />}>
-        <Route index element={<Navigate to="/cases" replace />} />
         <Route path="cases" element={<CasesPage />} />
         <Route path="cases/new" element={<NewCasePage />} />
         <Route path="cases/:id" element={<CasePage />} />

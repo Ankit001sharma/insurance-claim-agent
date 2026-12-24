@@ -34,15 +34,26 @@ function plainMessage(status: number): string[] {
   return []
 }
 
+/** Answers requests without the network (the /demo sample: frontend/src/demo/). Throws ApiError to refuse one. */
+export type OfflineApi = (path: string, method: string) => unknown
+
+let offline: OfflineApi | null = null
+
+/** From now on, every api() call is answered by `handler` and nothing is fetched. */
+export function serveOffline(handler: OfflineApi) {
+  offline = handler
+}
+
 /** The API answers 401 when a password is set and this browser is not signed in. */
 export function goToSignIn() {
-  if (window.location.pathname === '/login') return
+  if (offline || window.location.pathname === '/login') return
   const next = window.location.pathname + window.location.search + window.location.hash
   window.location.assign(`/login?next=${encodeURIComponent(next)}`)
 }
 
 export async function api<T>(path: string, init?: RequestInit & { json?: unknown }): Promise<T> {
   const { json, ...rest } = init ?? {}
+  if (offline) return offline(path, (rest.method ?? 'GET').toUpperCase()) as T
   const response = await fetch(path, {
     ...rest,
     headers: { Accept: 'application/json', ...(json !== undefined ? { 'Content-Type': 'application/json' } : {}) },

@@ -2,11 +2,12 @@ import { useId, type ReactNode } from 'react'
 import { CARD } from '../lib/ui'
 import { SectionHeader } from './ui/SectionHeader'
 
-export function FormSection({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
-  const id = useId()
+/** One card of a form. `id` lets the section index link to it. */
+export function FormSection({ id, title, hint, children }: { id?: string; title: string; hint?: string; children: ReactNode }) {
+  const headingId = useId()
   return (
-    <section aria-labelledby={id} className={`p-5 md:p-7 ${CARD}`}>
-      <SectionHeader id={id} title={title} hint={hint} />
+    <section id={id} aria-labelledby={headingId} className={`scroll-mt-4 p-5 md:p-7 ${CARD}`}>
+      <SectionHeader id={headingId} title={title} hint={hint} />
       <div className="grid gap-4 md:grid-cols-2">{children}</div>
     </section>
   )
