@@ -98,8 +98,9 @@ actions[], warnings[], penalty_due_inr, assumptions[], recommendation, last_erro
 `assessment` (short), `log[]`.
 
 ### Known gaps going into Day 18
-- The insurer's 14-day complaint deadline comes from the IRDAI Master Circular on Protection of
-  Policyholders' Interests (5 Sep 2024), which is not in the document index yet (`source_note`).
+- ~~The insurer's 14-day complaint deadline comes from the IRDAI Master Circular on Protection of
+  Policyholders' Interests (5 Sep 2024), which is not in the document index yet (`source_note`).~~ Indexed
+  24 Dec 2026 (`irdai-mc-ppi-2024`); the rule now quotes it.
 - Cases are typed in as facts; no document upload/extraction yet (planned after Day 25).
 - The lifecycle keeps only a short assessment; the UI needs the full one (Day 21).
 - `CLAUDE.md` "Agents" and "Stack" sections are out of date (fix on Day 18, task 1).

@@ -36,13 +36,21 @@ from backend.api import jobs
 from backend.core import llm
 from backend.graph import lifecycle
 
+MACHINE_SETTINGS = ("SMTP_", "REMINDER_", "MAIL_", "APP_", "SESSION_", "MASK_", "SIMULATED_", "ALLOW_", "AGENTS_",
+                    "POSTGRES_", "DATABASE_", "LANGFUSE_", "TRACING", "TRACE_", "MODEL_", "K_SERVICE")
+
 
 def _no_model(*a, **k):
     raise RuntimeError("make_demo_case: a real model call was attempted")
 
 
 def _fake_mode():
-    """For this process only (build() calls it): fake agents, no model, no tracing, mail or Postgres."""
+    """For this process only (build() calls it): fake agents, no model, no tracing, mail or Postgres. Nothing
+    from .env or this machine's settings: the bundle must be the same everywhere (CI runs --check)."""
+    from dotenv import dotenv_values
+    machine = set(dotenv_values(ROOT / ".env")) | {k for k in os.environ if k.startswith(MACHINE_SETTINGS)}
+    for key in machine:
+        os.environ.pop(key, None)
     os.environ.update({"AGENTS_FAKE": "1", "ALLOW_SIMULATED_TODAY": "1", "ALLOW_NO_PASSWORD": "1", "TRACING": "off",
                        "POSTGRES_URL": "", "LANGFUSE_PUBLIC_KEY": "", "LANGFUSE_SECRET_KEY": "", "SMTP_HOST": "",
                        "SIMULATED_TODAY": ""})

@@ -127,6 +127,9 @@ Why these flags:
   lock everyone out for the rest of that hour. The address is the last X-Forwarded-For entry, which Google's
   front end adds. If you ever put a load balancer in front of Cloud Run, that entry becomes the balancer's
   address, so change `_client` in backend/api/routes/signin.py first.
+- Two pages are public on purpose: `/welcome` (the front page; `/` sends visitors there) and `/demo`, a
+  read-only sample built into the page from synthetic data (`scripts/make_demo_case.py`). Neither calls
+  `/api`, so they show nothing from the app's cases.
 - Leave `SIMULATED_TODAY` out of the service's settings: Cloud Run ignores it anyway (the app uses India's date).
 - `--max-instances 1`: one copy of the app. Assessments run one at a time, the free-tier model rate
   limits are per key, and SQLite has a single writer. Keep it at 1 with Postgres too: a copy that
@@ -146,7 +149,8 @@ Get the address:
 gcloud run services describe claim-fighter --region $REGION --format "value(status.url)"
 ```
 
-**First check:** open the URL, sign in, open Settings (it should say "Fake agents", "Temporary"
+**First check:** open the URL in a private window: it shows the welcome page, and "See a sample case" opens
+the sample without a password. Then sign in, open Settings (it should say "Fake agents", "Temporary"
 storage and "Password protected"), then create a case and follow it to its drafts.
 
 ## 6. One real case (uses the model quota)

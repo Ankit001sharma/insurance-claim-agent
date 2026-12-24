@@ -30,9 +30,8 @@ from datetime import date, timedelta
 RULES = {
     "insurer_resolve_14_days": {
         "says": "The insurer must resolve a complaint and send its final letter within 14 days.",
-        "chunk_id": None, "quote": None,
-        "source_note": "IRDAI Master Circular on Protection of Policyholders' Interests, 5 Sep 2024 "
-                       "(not yet in the document index)"},
+        "chunk_id": "irdai-mc-ppi-2024:p33:c3",
+        "quote": "Insurers should provide resolution to the complaint within 14 days"},
     "ombudsman_after_rejection": {
         "says": "The Ombudsman can be approached once the insurer has rejected the complaint.",
         "chunk_id": "ombudsman-rules-2017:p9:c2", "quote": "had rejected the complaint"},
@@ -78,8 +77,8 @@ RULES = {
         "quote": "The response letter of the Insurer in any grievance shall include the contact details of concerned insurance ombudsmen"},
     "bima_bharosa_optional": {
         "says": "A complaint can also be escalated on IRDAI's Bima Bharosa portal; it is not required before the Ombudsman.",
-        "chunk_id": None, "quote": None,
-        "source_note": "IRDAI Bima Bharosa portal (bimabharosa.irdai.in); not in the document index"},
+        "chunk_id": "irdai-mc-ppi-2024:p33:c2",
+        "quote": "The policyholder or the claimant also has the option to register the complaint on-line"},
 }
 
 OMBUDSMAN_CAP_INR = 50_00_000

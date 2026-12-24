@@ -864,6 +864,44 @@ Done when: the owner's approved batches are fixed, each with a test that failed 
   - the whole sample made 0 `/api` calls, with no console errors;
   - signing in from the banner opens the real app with no banner, and `/` then goes to /cases.
 
+## 24 Dec - Check after the redesign
+- Fixed: the /demo sample's reminders answer depended on this machine's settings (SMTP, REMINDER_TO, APP_URL),
+  so setting up email reminders would have made tests/test_demo_bundle.py fail (or the email check refuse the
+  bundle). scripts/make_demo_case.py now ignores .env and every app setting on the machine; the bundle is
+  unchanged. Checked with made-up SMTP_USER, REMINDER_TO, APP_URL and MASK_PERSONAL_DETAILS=off: still up to date.
+- docs/DEPLOY.md: /welcome and /demo are public on purpose (no /api calls); the first check now opens the URL in
+  a private window.
+- Checked, as CI does, in a clean clone with no .env and CI=true: ruff clean, API types match, 391 passed /
+  14 skipped; npm ci, tsc, oxlint, vite build clean. The real server (not Vite) with a password set serves /,
+  /welcome, /demo/... and /screenshots/*.jpg to a visitor and still answers 401 on /api/cases.
+- Not run here: Python 3.12 (CI's version; only 3.14 is installed) and the Docker build.
+- Still open (owner): push and check the Actions run; restore data/app from OneDrive; a dev eval; deploy
+  (docs/DEPLOY.md 1-6), Cloud SQL (step 7), reminders (step 8); a paid model key before real patients' papers;
+  tick the insurer-win candidates. Code TODOs: ~~add the IRDAI Protection of Policyholders' Interests circular
+  to the index~~ (done, below); upgrade LangGraph so orjson 3.13.0 goes away.
+
+## 24 Dec - IRDAI Policyholders' Interests circular in the index
+- New source `irdai-mc-ppi-2024`: IRDAI Master Circular on Protection of Policyholders' Interests 2024 (5 Sep
+  2024, IRDAI/PP&GR/CIR/MISC/117/9/2024), the English file from irdai.gov.in documentId=5625747.
+  - The official file is a 91.4 MB colour scan (SHA-256 in data/SOURCES.md), too big for git. data/raw holds
+    a 5.5 MB copy made by the new scripts/shrink_pdf.py: the same 109 pages, page numbers and text layer
+    (`--check-against` compares the text of every page), with greyscale pictures at 120 dpi on indexed pages
+    and 50 dpi on the rest. Page 33 is still easy to read.
+  - Indexed: the cover, Part B (health, pp 21-37) and Section 2 (insurers' duties, pp 50-62); 112 chunks. The
+    life and general-insurance parts, illustrations and schedules are left out (skip_pages), so the agents
+    do not find, say, the life-insurance copy of the same rule.
+- backend/rules/deadlines.py: two rules quote it instead of a source_note. `insurer_resolve_14_days` quotes
+  p33:c3 "Insurers should provide resolution to the complaint within 14 days", and `bima_bharosa_optional`
+  quotes p33:c2 "...also has the option to register the complaint on-line". That quote stops before the scan's
+  OCR slip "IRDAl's". No rule is left with only a source_note.
+- Re-ingest: the other 669 chunks keep their ids. One Star policy chunk's text changed by a hyphen
+  ("de -clared" -> "de-clared"), from a newer pypdf since the last ingest. The whole index was re-embedded
+  (781 chunks; the owner agreed to the quota). The /demo sample was remade and now includes the two passages.
+- tests/test_ingest.py: the 14-day sentence is found on page 33, and only the chosen pages are indexed.
+- Not done: the complaint letter could cite the 14-day limit (drafter STANDARD_CHUNKS and its prompt). That
+  needs a prompt change, the drafter's "no typed numbers" check, and a real-model try; left for a session
+  with quota.
+
 ## Log
 - 14 Dec: first full run 79.2%. Fixes: required document citations, self-correction loop, stay hours by code.
 - 11 Dec: repo created (github.com/Ankit001sharma/insurance-claim-agent). Source files renamed. Day 6 done.

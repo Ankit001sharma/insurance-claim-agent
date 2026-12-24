@@ -15,6 +15,11 @@
      "insurer": "Star Health", "effective_date": "2026-11-20", "skip_pages": []},
     {"id": "irdai-std-2016", "path": "data/raw/regulations/irdai-standardization-guidelines-2016.pdf",
      "kind": "regulation", "title": "IRDAI Guidelines on Standardization in Health Insurance (2016, reference only)",
-     "insurer": null, "effective_date": "2016-07-29", "skip_pages": []}
+     "insurer": null, "effective_date": "2016-07-29", "skip_pages": []},
+    {"id": "irdai-mc-ppi-2024", "path": "data/raw/regulations/irdai-mc-policyholders-2024-09-05.pdf",
+     "kind": "regulation", "title": "IRDAI Master Circular on Protection of Policyholders' Interests 2024",
+     "insurer": null, "effective_date": "2024-09-05",
+     "_pages": "Indexed: cover, Part B (health, pp 21-37), Section 2 (insurers' duties, pp 50-62). Skipped: life, general, illustrations, schedules",
+     "skip_pages": [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109]}
   ]
 }

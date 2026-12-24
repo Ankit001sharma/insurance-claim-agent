@@ -3530,10 +3530,10 @@
      "source_note": null
     },
     "bima_bharosa_optional": {
-     "chunk_id": null,
-     "quote": null,
+     "chunk_id": "irdai-mc-ppi-2024:p33:c2",
+     "quote": "The policyholder or the claimant also has the option to register the complaint on-line",
      "says": "A complaint can also be escalated on IRDAI's Bima Bharosa portal; it is not required before the Ombudsman.",
-     "source_note": "IRDAI Bima Bharosa portal (bimabharosa.irdai.in); not in the document index"
+     "source_note": null
     },
     "insurer_comply_30_days": {
      "chunk_id": "ombudsman-rules-2017:p11:c1",
@@ -3542,10 +3542,10 @@
      "source_note": null
     },
     "insurer_resolve_14_days": {
-     "chunk_id": null,
-     "quote": null,
+     "chunk_id": "irdai-mc-ppi-2024:p33:c3",
+     "quote": "Insurers should provide resolution to the complaint within 14 days",
      "says": "The insurer must resolve a complaint and send its final letter within 14 days.",
-     "source_note": "IRDAI Master Circular on Protection of Policyholders' Interests, 5 Sep 2024 (not yet in the document index)"
+     "source_note": null
     },
     "ombudsman_after_one_month_no_reply": {
      "chunk_id": "ombudsman-rules-2017:p9:c2",
@@ -3715,6 +3715,26 @@
    "kind": "regulation",
    "page": 24,
    "text": "20) Implementation of Ombudsman Award: The Insurer is required to comply with the award of the Insurance Ombudsman within 30 days of receipt of award by the Insurer. In case the Insurer does not honour the ombudsman award, a penalty of Rs. 5000/- per day shall be payable to the complainant. Such penalty is in addition to the penal interest liable to be paid by the Insurer under The Insurance Ombudsman Rules, 2017. The detailed provisions in respect of paras 4,5,7,12,17,18,19 and 20 above will be given in the Master Circular issued under IRDAI (Protection of Policyholders’ Interests, Operations and Allied Matters of Insurers) Regulations, 2024."
+  },
+  "/api/sources/irdai-mc-ppi-2024:p33:c2": {
+   "chunk_id": "irdai-mc-ppi-2024:p33:c2",
+   "doc_id": "irdai-mc-ppi-2024",
+   "doc_title": "IRDAI Master Circular on Protection of Policyholders' Interests 2024",
+   "effective_date": "2024-09-05",
+   "file": "data/raw/regulations/irdai-mc-policyholders-2024-09-05.pdf",
+   "kind": "regulation",
+   "page": 33,
+   "text": "Complaints Mechanism: In case the policyholder or the claimant is required t o raise any complaint against the insurer, distribution channel, authorized entity to collect premium, third party administrators, he/she may use the Grievance redressal procedure given below: Lodging of complaint i. Where the policyholder/ beneficiary is not satisfied with the services of the insurer or the distribution channel, he/ she can lodge complaints directly with the insurer or with the distribution channel including TPA or with both using any one of the following mode: o By visiting their nearest branch; o Through letters or email; o On insurer's website; or o by calling at their designated call centre of the insurer. The policyholder or the claimant also has the option to register the complaint on-line at IRDAl's Bima Bharosa by visiting https://bimabharosa.irdai.gov.in/. Insurers shall integrate its grievance portal with the Bima Bharosa portal to facilitate the registering/ tracking of grievance on-line by the policyholders. The insurer's system must"
+  },
+  "/api/sources/irdai-mc-ppi-2024:p33:c3": {
+   "chunk_id": "irdai-mc-ppi-2024:p33:c3",
+   "doc_id": "irdai-mc-ppi-2024",
+   "doc_title": "IRDAI Master Circular on Protection of Policyholders' Interests 2024",
+   "effective_date": "2024-09-05",
+   "file": "data/raw/regulations/irdai-mc-policyholders-2024-09-05.pdf",
+   "kind": "regulation",
+   "page": 33,
+   "text": "be equipped with a real-time mirroring functionality that ensures their grievance database is consistently synchronized with the Bima Bharosa. Turnaround time for resolution of complaints/ grievance i. On receipt of a complaint, the complainant will have to be given an acknowledgement immediately. Insurers should provide resolution to the complaint within 14 days along with the reasons for not accepting the complaint with specific reference to the relevant terms and conditions of the policy. 331 Pa ge"
   },
   "/api/sources/ombudsman-rules-2017:p11:c1": {
    "chunk_id": "ombudsman-rules-2017:p11:c1",
