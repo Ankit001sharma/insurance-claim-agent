@@ -4,11 +4,12 @@ import {
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { ShieldIcon } from '../components/ShieldIcon'
-import { SAMPLE_CASE_URL, TRUST_POINTS } from '../lib/trust'
+import { PRIVACY_POINT, SAMPLE_CASE_URL, TRUST_POINTS } from '../lib/trust'
 import { CARD, buttonClass } from '../lib/ui'
 import { usePageTitle } from '../lib/usePageTitle'
 
-// The public front page. Static: no API calls, so it works for anyone, signed in or not.
+// The public front page, written for insurance advisors, POSPs and brokers (their clients are the
+// policyholders). Static: no API calls, so it works for anyone, signed in or not.
 
 type Member = { icon: LucideIcon; name: string; does: string }
 const TEAM: { step: string; title: string; members: Member[] }[] = [
@@ -32,7 +33,7 @@ const TEAM: { step: string; title: string; members: Member[] }[] = [
   },
   {
     step: '4', title: 'See it through', members: [
-      { icon: FileText, name: 'Drafter', does: 'Writes each complaint for you to approve and send.' },
+      { icon: FileText, name: 'Drafter', does: 'Writes each complaint for you to approve and send for your client.' },
       { icon: CalendarClock, name: 'Deadline engine', does: 'Plain code, not AI: every date, deadline and amount.' },
       { icon: Route, name: 'Case manager', does: 'Moves the case from the insurer to Bima Bharosa and the Insurance Ombudsman.' },
     ],
@@ -56,7 +57,7 @@ function Mark() {
 }
 
 export function WelcomePage() {
-  usePageTitle('A team of agents for a rejected health claim')
+  usePageTitle("Contest your clients' rejected health claims")
   return (
     <div className="min-h-full bg-page">
       <div className="on-navy bg-sidebar text-sidebar-text">
@@ -69,13 +70,19 @@ export function WelcomePage() {
         </header>
         <section aria-labelledby="welcome-title" className="mx-auto grid max-w-6xl items-center gap-10 px-4 pt-8 pb-16 md:px-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:pt-14 lg:pb-24">
           <div>
-            <p className="text-sm font-semibold tracking-wide text-sidebar-accent uppercase">For Indian health insurance claims</p>
+            <p className="text-sm font-semibold tracking-wide text-sidebar-accent uppercase">
+              For insurance advisors, POSPs and brokers
+            </p>
             <h1 id="welcome-title" className="mt-3 text-4xl leading-tight text-white md:text-5xl">
-              Claim rejected as “hospitalisation not required”?
+              Contest your clients’ rejected health claims
             </h1>
-            <p className="mt-5 max-w-xl text-lg">
-              A team of AI agents investigates the rejection, argues both sides and tells you plainly whether it is worth
-              contesting. Then it drafts each complaint and keeps every deadline, from the insurer to the Insurance Ombudsman.
+            <p className="mt-4 text-lg font-semibold text-white">
+              Starting with rejections for “hospitalisation not required”.
+            </p>
+            <p className="mt-4 max-w-xl text-lg">
+              Add your client’s papers. A team of AI agents investigates the rejection, argues both sides and tells you
+              plainly whether it is worth contesting. Then it drafts each complaint for you to approve and keeps every
+              deadline, from the insurer to the Insurance Ombudsman.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <a href={SAMPLE_CASE_URL} className={buttonClass('primary', 'md', 'px-5')}>
@@ -140,8 +147,13 @@ export function WelcomePage() {
               </li>
             ))}
           </ul>
-          <p className="mt-6 max-w-2xl text-muted">
-            It can also conclude that a rejection looks valid, and says why, so you do not spend months on a case you would lose.
+          <p className="mt-6 flex max-w-2xl items-start gap-3 font-semibold">
+            <PRIVACY_POINT.icon aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-accent" strokeWidth={1.75} />
+            {PRIVACY_POINT.text}
+          </p>
+          <p className="mt-4 max-w-2xl text-muted">
+            It can also conclude that a rejection looks valid, and says why, so you can give your client an honest answer
+            before anyone spends months on a case they would lose.
           </p>
         </section>
 
@@ -166,7 +178,7 @@ export function WelcomePage() {
 
       <footer className="border-t border-line">
         <p className="mx-auto max-w-6xl px-4 py-6 text-sm text-muted md:px-10">
-          Not legal advice: you decide what to send. Test data is real Ombudsman awards and synthetic patient papers.
+          Not legal advice: you and your client decide what to send. Test data is real Ombudsman awards and synthetic patient papers.
         </p>
       </footer>
     </div>

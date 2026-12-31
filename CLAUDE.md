@@ -13,8 +13,9 @@ Bima Bharosa, then the Insurance Ombudsman).
 ## Agents
 Case manager (routing, code), policy researcher, medical evidence agent, policyholder's advocate,
 insurer's counsel, judge, verifier, drafter (complaint letters), document reader (proposes facts from
-uploaded papers; the user accepts each one), plus the code-only deadline engine
-(backend/rules/deadlines.py).
+uploaded papers; the user accepts each one), reply reader (proposes the event from the insurer's pasted
+reply; the user confirms), escalation advisor (explains the options the deadline engine allows and
+recommends one), plus the code-only deadline engine (backend/rules/deadlines.py).
 
 ## Non-negotiable rules
 1. Every factual claim carries a citation: document id, page and the exact source text.

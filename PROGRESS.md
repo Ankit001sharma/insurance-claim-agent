@@ -9,7 +9,9 @@ Start date: 9 Dec 2026 · Target: about 17 Feb 2027 · 4 hours a day, 5 days a w
 - Free-tier Gemini may use prompts for training: only synthetic patient data and public awards go to it.
 - Code: owner's personal GitHub account.
 - Hosting: a new, separate Google Cloud project (check billing can be attached early).
-- B2B vs B2C: decide by week 6, based on outreach replies. Build a generic case workspace until then.
+- B2B vs B2C: decide by week 6, based on outreach replies. Build a generic case workspace until then. Decided 31 Dec (next line).
+- 31 Dec: we sell to insurance advisors, POSPs and brokers (B2B). Their clients are the policyholders, so the
+  person using the app is usually the advisor, not the patient.
 - UI reference: the design mockup (case workspace, review and approve, all cases).
 
 ## Plan
@@ -901,6 +903,22 @@ Done when: the owner's approved batches are fixed, each with a test that failed 
 - Not done: the complaint letter could cite the 14-day limit (drafter STANDARD_CHUNKS and its prompt). That
   needs a prompt change, the drafter's "no typed numbers" check, and a real-model try; left for a session
   with quota.
+
+## 31 Dec - Welcome page rewritten for advisors
+Done when: tsc, oxlint and build clean; `npm run screenshots` remakes the welcome screenshots; /welcome makes 0
+/api calls. All done.
+- frontend/src/pages/WelcomePage.tsx: "For insurance advisors, POSPs and brokers", headline "Contest your clients'
+  rejected health claims", "Starting with rejections for 'hospitalisation not required'". The text speaks to the
+  advisor about the client. The "it can say the rejection looks valid" line stays (an honest answer for the client).
+- frontend/src/lib/trust.ts: the three trust points are reworded for advisors (also shown on the sign-in page), and
+  a new PRIVACY_POINT, "Your clients' papers stay private: names and IDs are hidden from the AI.", is shown on
+  /welcome only. No accuracy numbers.
+- Privacy line, to check before launch: names, IDs, phones, emails, addresses and dates of birth are hidden
+  (backend/core/privacy.py), but the medical details still go to Gemini, and on the free tier Google may use them.
+  The line is fully true only once the model runs on a paid key (launch blocker D1).
+- Screenshots: only docs/screenshots/welcome.png and welcome-phone.png changed; the sample ones came out identical.
+  /demo data and backend unchanged.
+- Not changed: the sign-in page's own headline and the README (neither mentions advisors yet).
 
 ## Log
 - 14 Dec: first full run 79.2%. Fixes: required document citations, self-correction loop, stay hours by code.
