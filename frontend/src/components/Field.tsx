@@ -8,7 +8,7 @@ type Props = {
   error?: string
   hint?: string
   required?: boolean
-  type?: 'text' | 'date' | 'number'
+  type?: 'text' | 'date' | 'number' | 'tel' | 'email'
   multiline?: boolean
   wide?: boolean
   max?: string

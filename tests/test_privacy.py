@@ -299,9 +299,10 @@ def test_the_document_reader_proposes_the_patient_name_without_seeing_it(monkeyp
 def test_a_case_keeps_the_patient_name_and_limits_its_length(monkeypatch, tmp_path):
     pytest.importorskip("fastapi")
     pytest.importorskip("langgraph")
+    from tests.clients import for_client
     from tests.test_api import CASE, _create, make_client
     client = next(make_client(monkeypatch, tmp_path))
     case_id = _create(client, {**CASE, "patient_name": "Asha Verma"})
     detail = client.get(f"/api/cases/{case_id}").json()
     assert detail["case_input"]["patient_name"] == "Asha Verma" and "Asha" not in detail["case_text"]
-    assert client.post("/api/cases", json={**CASE, "patient_name": "x" * 201}).status_code == 422
+    assert client.post("/api/cases", json={**for_client(client, CASE), "patient_name": "x" * 201}).status_code == 422

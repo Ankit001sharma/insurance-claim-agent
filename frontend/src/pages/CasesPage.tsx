@@ -2,8 +2,7 @@ import { AlertTriangle, CalendarClock, FileText, FolderOpen, Scale, Send, Stamp 
 import { useSearchParams } from 'react-router-dom'
 import { useCases } from '../api/queries'
 import type { CaseSummary } from '../api/types'
-import { CaseCard } from '../components/CaseCard'
-import { CaseTable } from '../components/CaseTable'
+import { CaseList } from '../components/CaseList'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { Loading } from '../components/Loading'
 import { ButtonLink } from '../components/ui/Button'
@@ -11,7 +10,7 @@ import { IconBadge } from '../components/ui/IconBadge'
 import { PageHeader } from '../components/ui/PageHeader'
 import { Stat } from '../components/ui/Stat'
 import { Tabs } from '../components/ui/Tabs'
-import { byNextDeadline, caseCounts, caseView, WARN_DAYS, type View } from '../lib/cases'
+import { byNextDeadline, caseCounts, caseView, clientsOf, WARN_DAYS, type View } from '../lib/cases'
 import { tabPanel } from '../lib/ui'
 import { usePageTitle } from '../lib/usePageTitle'
 
@@ -86,54 +85,63 @@ export function CasesPage() {
   const [params, setParams] = useSearchParams()
   const raw = params.get('view')
   const view: View = isView(raw) ? raw : 'all'
-  const setView = (v: View) => setParams(v === 'all' ? {} : { view: v }, { replace: true })
+  const set = (name: string, value: string) =>
+    setParams((p) => { if (value) p.set(name, value); else p.delete(name); return p }, { replace: true })
+  const setView = (v: View) => set('view', v === 'all' ? '' : v)
 
-  const all = cases.data ?? []
+  const every = cases.data ?? []
+  const clients = clientsOf(every)
+  const client = clients.find((c) => c.id === params.get('client'))?.id ?? ''
+  const all = client ? every.filter((c) => c.client?.id === client) : every
   const shown = byNextDeadline(view === 'all' ? all : all.filter((c) => caseView(c) === view))
   const count = (v: View) => (v === 'all' ? all.length : all.filter((c) => caseView(c) === v).length)
 
   return (
     <section aria-labelledby="cases-title">
-      <PageHeader id="cases-title" title="Cases" actions={all.length > 0 && <NewCaseButton />} className="mb-6" />
+      <PageHeader id="cases-title" title="Cases" actions={every.length > 0 && <NewCaseButton />} className="mb-6" />
       {cases.isPending && <Loading what="cases" />}
       {cases.isError && <ErrorMessage error={cases.error} onRetry={() => cases.refetch()} />}
-      {cases.data && all.length === 0 && <HowItWorks />}
-      {cases.data && all.length > 0 && (
+      {cases.data && every.length === 0 && <HowItWorks />}
+      {every.length > 0 && (
         <>
-          <Overview cases={all} />
-          <div className="mb-4 overflow-x-auto">
-            <Tabs
-              id="cases"
-              label="Show cases"
-              value={view}
-              onChange={setView}
-              className="w-max"
-              tabs={VIEWS.map((v) => ({
-                key: v.key,
-                label: (
-                  <span className="whitespace-nowrap">
-                    {v.label} <span className="tabular ml-1 text-muted">{count(v.key)}</span>
-                  </span>
-                ),
-              }))}
-            />
+          <Overview cases={every} />
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="max-w-full overflow-x-auto">
+              <Tabs
+                id="cases"
+                label="Show cases"
+                value={view}
+                onChange={setView}
+                className="w-max"
+                tabs={VIEWS.map((v) => ({
+                  key: v.key,
+                  label: (
+                    <span className="whitespace-nowrap">
+                      {v.label} <span className="tabular ml-1 text-muted">{count(v.key)}</span>
+                    </span>
+                  ),
+                }))}
+              />
+            </div>
+            {clients.length > 0 && (
+              <label className="flex w-full items-center gap-2 text-sm font-medium sm:w-auto">
+                Client
+                <select
+                  value={client}
+                  onChange={(e) => set('client', e.target.value)}
+                  className="min-h-11 min-w-0 flex-1 rounded-lg border border-line-strong bg-white px-3 font-normal text-ink focus:border-accent sm:max-w-64"
+                >
+                  <option value="">All clients</option>
+                  {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              </label>
+            )}
           </div>
           <div {...tabPanel('cases', view)}>
             {shown.length === 0 ? (
-              <p className="rounded-card bg-white/70 px-6 py-10 text-center text-muted shadow-card">{VIEWS.find((v) => v.key === view)?.empty}</p>
+              <p className="rounded-card bg-white/70 px-6 py-10 text-center text-muted shadow-card">{client ? 'None of this client’s cases are here.' : VIEWS.find((v) => v.key === view)?.empty}</p>
             ) : (
-              <>
-                <div className="hidden md:block">
-                  <CaseTable cases={shown} />
-                </div>
-                <ul className="flex flex-col gap-3 md:hidden">
-                  {shown.map((c) => (
-                    <li key={c.id}>
-                      <CaseCard item={c} />
-                    </li>
-                  ))}
-                </ul>
-              </>
+              <CaseList cases={shown} />
             )}
           </div>
         </>

@@ -1,10 +1,13 @@
 """Request and response bodies. The frontend's types are generated from these (openapi.json),
 so every field the UI reads is named here. Agent outputs (assessment, drafts, advice) keep the
 shapes documented in docs/BUILD_PLAN.md and are passed through as objects."""
+import re
 from datetime import date
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from backend.store import clean_email
 
 JobStatus = Literal["queued", "running", "done", "failed"]
 DraftKind = Literal["insurer_complaint", "ombudsman_complaint"]
@@ -52,13 +55,55 @@ class FactCitation(BaseModel):
     value: str = Field(max_length=10_000, description="The words in the quote that state the fact")
 
 
+class ConsentIn(BaseModel):
+    """The advisor ticked the sentence from GET /api/consent."""
+    model_config = ConfigDict(extra="forbid")
+    agreed: Literal[True]
+    version: str = Field(max_length=20, description="The version of the sentence that was shown")
+
+
+class ClientIn(BaseModel):
+    """A client's details. Never sent to the AI model (backend/core/privacy.py hide_client)."""
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(max_length=200)
+    phone: str | None = Field(None, max_length=30)
+    email: str | None = Field(None, max_length=254)
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, value: str) -> str:
+        value = " ".join(value.split())
+        if not value:
+            raise ValueError("Enter the client's name.")
+        if re.search(r'["\\\x00-\x1f\x7f]', value):       # privacy.known_names cannot hide a name with these
+            raise ValueError("A name cannot contain double quotes or backslashes.")
+        return value
+
+    @field_validator("phone")
+    @classmethod
+    def _phone(cls, value: str | None) -> str | None:
+        value = " ".join((value or "").split())
+        if value and not (re.fullmatch(r"\+?[0-9 ().\-]+", value) and 7 <= len(re.sub(r"\D", "", value)) <= 15):
+            raise ValueError("Enter a phone number, for example 98765 43210, or leave it empty.")
+        return value or None
+
+    @field_validator("email")
+    @classmethod
+    def _email(cls, value: str | None) -> str | None:
+        return clean_email(value) if value and value.strip() else None
+
+
 class DocumentsIn(BaseModel):
+    client_id: str = Field(max_length=64, description="Whose papers they are: their details are hidden from the model")
+    consent: ConsentIn
     documents: list[UploadedDocument] = Field(min_length=1, max_length=10)
 
 
 class NewCase(BaseModel):
-    """What the policyholder tells us. Dates are ISO (YYYY-MM-DD)."""
+    """What the policyholder tells us, for one client who has agreed to it. Dates are ISO (YYYY-MM-DD)."""
     model_config = ConfigDict(extra="forbid", json_schema_extra={"examples": [{
+        "client_id": "3f0c6c1e6f0d4a55a3f1c1b0f4f8a9d2",
+        "consent": {"agreed": True, "version": "1"},
         "title": "Gastroenteritis claim, Star Health",
         "insurer": "Star Health",
         "rejection_reason_as_written": "Hospitalisation not justified; treatment could be done as OPD",
@@ -70,6 +115,8 @@ class NewCase(BaseModel):
         "insurer_argument": "Patient was stable; oral medicines would have been enough.",
         "complainant_argument": "The doctor admitted me because I could not keep fluids down."}]})
     # Maximum lengths: every agent reads the case text, so its size is the cost of a case (audit B7).
+    client_id: str = Field(max_length=64, description="One of the advisor's own clients (GET /api/clients)")
+    consent: ConsentIn
     title: str | None = Field(None, max_length=200,
                               description="Shown in the cases list; made from insurer and diagnosis if left out")
     patient_name: str | None = Field(None, max_length=200, description=(
@@ -177,8 +224,29 @@ class NextDeadline(BaseModel):
     days_late: int | None = None
 
 
+class ClientRef(BaseModel):
+    id: str
+    name: str
+
+
+class ConsentSentence(BaseModel):
+    version: str
+    effective_date: date
+    sentence: str
+
+
+class ConsentRecord(BaseModel):
+    """The client's consent as it was ticked for this case."""
+    advisor_id: str
+    advisor_name: str = Field(description="Who ticked it")
+    at: str
+    version: str
+    sentence: str = Field(description="The exact words that were ticked")
+
+
 class CaseSummary(BaseModel):
     id: str
+    client: ClientRef | None = Field(None, description="Null for a case from before clients were added")
     title: str
     insurer: str
     rejection_reason: str
@@ -188,6 +256,20 @@ class CaseSummary(BaseModel):
     stage: str | None = None
     next_deadline: NextDeadline | None = None
     approvals_pending: int = 0
+
+
+class ClientRow(BaseModel):
+    id: str
+    name: str
+    phone: str | None = None
+    email: str | None = None
+    created_at: str
+    case_count: int
+    mine: bool = Field(description="Belongs to the signed-in advisor, who can make a case for them")
+
+
+class ClientDetail(ClientRow):
+    cases: list[CaseSummary]
 
 
 class Action(BaseModel):
@@ -435,6 +517,8 @@ class Assessment(_Open):
 
 class CaseDetail(BaseModel):
     id: str
+    client: ClientRef | None = Field(None, description="Null for a case from before clients were added")
+    consent: ConsentRecord | None = Field(None, description="Null for a case from before consent was recorded")
     title: str
     created_at: str
     case_input: dict[str, Any]
@@ -521,7 +605,24 @@ class Health(BaseModel):
 
 
 class LoginIn(BaseModel):
+    email: str = Field(max_length=254)
     password: str = Field(max_length=200)
+
+
+class Advisor(BaseModel):
+    """The signed-in advisor. With sign-in off (local development) it is the built-in "local" advisor."""
+    id: str
+    email: str
+    name: str
+    firm: str
+    irdai_licence: str | None = None
+    role: Literal["admin", "advisor"]
+    created_at: str | None = None
+    last_login_at: str | None = None
+
+
+class AdvisorRow(Advisor):
+    active: bool
 
 
 for _model in (DraftParagraph, ReplyReason, Draft, ReplyReading, Lifecycle):

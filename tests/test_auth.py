@@ -1,5 +1,5 @@
-"""Sign-in (APP_PASSWORD + signed session cookie), the refusal to start unprotected, and serving the
-built web app. No model calls."""
+"""Sign-in (an advisor's email and password + signed session cookie), the refusal to start unprotected, and serving the
+built web app. Accounts themselves: tests/test_advisors.py. No model calls."""
 import pytest
 
 pytest.importorskip("fastapi")
@@ -10,34 +10,48 @@ from fastapi.testclient import TestClient
 from backend import store
 from backend.api import auth, main
 from backend.api.routes import signin
+from backend.core import passwords
 
 SECRET = "x" * 40
+EMAIL, PASSWORD = "asha@example.com", "correct horse battery"
+RIGHT = {"email": EMAIL, "password": PASSWORD}
+WRONG = {"email": EMAIL, "password": "wrong"}
 
 
 @pytest.fixture
 def protected(monkeypatch, tmp_path):
-    monkeypatch.setenv("APP_PASSWORD", "correct horse")
+    """The API with sign-in on and one account (an admin). Its hash is cheap, so tests can sign in often."""
+    monkeypatch.delenv("ALLOW_NO_PASSWORD", raising=False)
+    monkeypatch.delenv("K_SERVICE", raising=False)
     monkeypatch.setenv("SESSION_SECRET", SECRET)
     monkeypatch.setenv("AGENTS_FAKE", "1")
+    monkeypatch.setattr(passwords, "N", 2 ** 4)
     monkeypatch.setattr(store, "DB_PATH", tmp_path / "app.sqlite")
     monkeypatch.setattr(signin, "WRONG_PASSWORD_DELAY_SECONDS", 0)
     monkeypatch.setattr(signin, "_failures", {})        # each test starts with no failed attempts
+    store.create_advisor(EMAIL, "Asha Rao", "Rao Insurance", passwords.hash_password(PASSWORD), role="admin")
     return TestClient(main.app, base_url="https://testserver")
 
 
-def test_refuses_to_start_without_a_password(monkeypatch):
-    monkeypatch.delenv("APP_PASSWORD", raising=False)
+@pytest.fixture
+def empty(monkeypatch, tmp_path):
+    """No accounts, sign-in on, nothing set for the first admin."""
     monkeypatch.delenv("ALLOW_NO_PASSWORD", raising=False)
-    with pytest.raises(RuntimeError, match="APP_PASSWORD"):
+    monkeypatch.delenv("K_SERVICE", raising=False)
+    monkeypatch.setenv("SESSION_SECRET", SECRET)
+    monkeypatch.setattr(store, "DB_PATH", tmp_path / "app.sqlite")
+
+
+def test_refuses_to_start_without_an_admin(empty, monkeypatch):
+    with pytest.raises(RuntimeError, match="ADMIN_EMAIL and ADMIN_PASSWORD"):
         auth.check_settings()
-    with pytest.raises(RuntimeError, match="APP_PASSWORD"), TestClient(main.app):
+    with pytest.raises(RuntimeError, match="ADMIN_EMAIL and ADMIN_PASSWORD"), TestClient(main.app):
         pass  # the lifespan check stops start-up
     monkeypatch.setenv("ALLOW_NO_PASSWORD", "1")
     auth.check_settings()  # local development
 
 
-def test_a_password_needs_a_long_session_secret(monkeypatch):
-    monkeypatch.setenv("APP_PASSWORD", "pw")
+def test_sign_in_needs_a_long_session_secret(protected, monkeypatch):
     monkeypatch.setenv("SESSION_SECRET", "short")
     with pytest.raises(RuntimeError, match="SESSION_SECRET"):
         auth.check_settings()
@@ -55,11 +69,11 @@ def test_api_needs_sign_in_except_health_and_login(protected):
 
 
 def test_sign_in_and_out(protected):
-    wrong = protected.post("/api/login", json={"password": "wrong"})
-    assert wrong.status_code == 401 and wrong.json()["detail"] == "That password is not right."
+    wrong = protected.post("/api/login", json=WRONG)
+    assert wrong.status_code == 401 and wrong.json()["detail"] == "That email or password is not right."
     assert "set-cookie" not in wrong.headers
 
-    ok = protected.post("/api/login", json={"password": "correct horse"})
+    ok = protected.post("/api/login", json=RIGHT)
     assert ok.status_code == 204
     cookie = ok.headers["set-cookie"].lower()
     assert "httponly" in cookie and "secure" in cookie and "samesite=strict" in cookie
@@ -70,24 +84,35 @@ def test_sign_in_and_out(protected):
     assert protected.get("/api/cases").status_code == 401
 
 
-def test_forged_expired_or_old_tokens_are_refused(monkeypatch):
-    monkeypatch.setenv("APP_PASSWORD", "pw")
-    monkeypatch.setenv("SESSION_SECRET", SECRET)
-    token = auth.new_token(now=1_000)
-    assert auth.token_ok(token, now=1_001)
-    assert not auth.token_ok(token, now=1_000 + auth.MAX_AGE_SECONDS + 1)  # expired
-    expires, _, signature = token.partition(".")
-    assert not auth.token_ok(f"{int(expires) + 999}.{signature}", now=1_001)  # longer life, same signature
-    assert not auth.token_ok("garbage", now=1_001) and not auth.token_ok(None) and not auth.token_ok("1.é")
-    monkeypatch.setenv("APP_PASSWORD", "new password")
-    assert not auth.token_ok(token, now=1_001)  # a new password signs everyone out
-    monkeypatch.setenv("APP_PASSWORD", "pw")
+def test_forged_expired_or_old_tokens_are_refused(protected, monkeypatch):
+    asha = store.find_advisor(EMAIL)
+    other = store.create_advisor("b@example.com", "B", "", passwords.hash_password(PASSWORD))
+
+    def ok(token, now=1_001):
+        found = auth.advisor_from_token(token, now=now)
+        return found is not None and found["id"] == asha["id"]
+
+    token = auth.new_token(asha, now=1_000)
+    assert ok(token)
+    assert not ok(token, now=1_000 + auth.MAX_AGE_SECONDS + 1)                      # expired
+    who, expires, signature = token.split(".")
+    assert not ok(f"{who}.{int(expires) + 999}.{signature}")                        # longer life, same signature
+    assert auth.advisor_from_token(f"{other['id']}.{expires}.{signature}", now=1_001) is None    # someone else's id
+    assert auth.advisor_from_token(f"{'0' * 32}.{expires}.{signature}", now=1_001) is None       # nobody's id
+    for garbage in ("garbage", None, "", "1.é", f"{expires}.{signature}", f"{who}.{expires}.é"):
+        assert auth.advisor_from_token(garbage, now=1_001) is None
+    store.set_password(asha["id"], passwords.hash_password("a brand new password"))
+    assert not ok(token)                                                            # a new password signs them out
+    fresh = auth.new_token(store.find_advisor(EMAIL), now=1_000)
+    assert ok(fresh)
     monkeypatch.setenv("SESSION_SECRET", "y" * 40)
-    assert not auth.token_ok(token, now=1_001)  # so does a new secret
+    assert not ok(fresh)                                                            # so does a new secret
+    monkeypatch.setenv("SESSION_SECRET", "")
+    assert not ok(auth.new_token(store.find_advisor(EMAIL), now=1_000))             # nothing is valid without one
 
 
 def test_cookie_from_the_browser_is_checked(protected):
-    protected.cookies.set(auth.COOKIE, "9999999999.forged")
+    protected.cookies.set(auth.COOKIE, f"{store.find_advisor(EMAIL)['id']}.9999999999.{'0' * 64}")
     assert protected.get("/api/cases").status_code == 401
 
 
@@ -118,12 +143,16 @@ def test_serves_the_built_web_app(tmp_path):
 
 
 # ---------- audit B6: guessing the password is limited ----------
-RIGHT, WRONG = {"password": "correct horse"}, {"password": "wrong"}
 
 
 def _from(ip: str) -> dict:
     """On Cloud Run, Google's front end adds the caller's address as the last X-Forwarded-For entry."""
     return {"X-Forwarded-For": f"203.0.113.77, {ip}"}
+
+
+def _guess(n: int) -> dict:
+    """A wrong guess at another email each time: one email has its own limit (tests/test_advisors.py)."""
+    return {"email": f"someone{n}@example.com", "password": "wrong"}
 
 
 @pytest.fixture
@@ -133,8 +162,8 @@ def on_cloud_run(protected, monkeypatch):
 
 
 def test_five_wrong_passwords_lock_that_client_out(on_cloud_run):
-    for _ in range(signin.MAX_FAILS_PER_CLIENT):
-        assert on_cloud_run.post("/api/login", json=WRONG, headers=_from("198.51.100.1")).status_code == 401
+    for n in range(signin.MAX_FAILS_PER_CLIENT):
+        assert on_cloud_run.post("/api/login", json=_guess(n), headers=_from("198.51.100.1")).status_code == 401
     locked = on_cloud_run.post("/api/login", json=RIGHT, headers=_from("198.51.100.1"))
     assert locked.status_code == 429 and int(locked.headers["retry-after"]) > 0   # even the right password
     assert "set-cookie" not in locked.headers
@@ -144,7 +173,7 @@ def test_five_wrong_passwords_lock_that_client_out(on_cloud_run):
 def test_a_made_up_forwarded_for_entry_does_not_reset_the_count(on_cloud_run):
     for n in range(signin.MAX_FAILS_PER_CLIENT):
         headers = {"X-Forwarded-For": f"10.0.0.{n}, 198.51.100.1"}     # the caller types the first entry
-        on_cloud_run.post("/api/login", json=WRONG, headers=headers)
+        on_cloud_run.post("/api/login", json=_guess(n), headers=headers)
     assert on_cloud_run.post("/api/login", json=RIGHT, headers=_from("198.51.100.1")).status_code == 429
 
 
@@ -152,14 +181,14 @@ def test_forwarded_for_is_ignored_off_cloud_run(protected, monkeypatch):
     """Without Google's front end anyone can type the header, so the connection's address counts."""
     monkeypatch.delenv("K_SERVICE", raising=False)
     for n in range(signin.MAX_FAILS_PER_CLIENT):
-        protected.post("/api/login", json=WRONG, headers=_from(f"198.51.100.{n}"))
+        protected.post("/api/login", json=_guess(n), headers=_from(f"198.51.100.{n}"))
     assert protected.post("/api/login", json=RIGHT, headers=_from("198.51.100.99")).status_code == 429
 
 
 def test_many_wrong_passwords_from_many_clients_lock_everyone(on_cloud_run, monkeypatch):
     monkeypatch.setattr(signin, "MAX_FAILS_TOTAL", 6)
     for n in range(6):
-        on_cloud_run.post("/api/login", json=WRONG, headers=_from(f"198.51.100.{n}"))
+        on_cloud_run.post("/api/login", json=_guess(n), headers=_from(f"198.51.100.{n}"))
     assert on_cloud_run.post("/api/login", json=RIGHT, headers=_from("192.0.2.200")).status_code == 429
 
 

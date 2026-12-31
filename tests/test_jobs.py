@@ -7,6 +7,7 @@ pytest.importorskip("langgraph")
 from backend import store
 from backend.api import jobs
 from backend.core import llm
+from tests.clients import store_case
 
 CASE = {"insurer": "Star Health", "rejection_reason_as_written": "not required",
         "facts": {"admission": "2025-01-03", "discharge": "2025-01-05", "diagnosis": "fever"},
@@ -22,9 +23,9 @@ def failing_team(monkeypatch, tmp_path):
         def run_streaming(case_input, on_step):
             raise error
         monkeypatch.setattr("backend.graph.team.run_streaming", run_streaming)
-        case_id = store.create_case("t", CASE)
+        case_id = store_case("local", "t", CASE)
         jobs.run_assessment(case_id)
-        case = store.get_case(case_id)
+        case = store.get_case("local", case_id)
         assert case["job_status"] == "failed"
         return case["job_error"]
     return use

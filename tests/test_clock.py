@@ -40,7 +40,7 @@ def test_reminders_send_at_night_in_india(at_night_in_india, monkeypatch):
     """The reminder run refuses a simulated date; India's real date must not count as one."""
     from backend.notify import reminders
     monkeypatch.setattr(reminders, "problems", list)
-    monkeypatch.setattr(reminders, "pending", list)
+    monkeypatch.setattr(reminders, "pending", lambda advisor_id: [])
     monkeypatch.delenv("ALLOW_SIMULATED_TODAY", raising=False)
     result = reminders.run()
     assert result["today"] == date(2026, 3, 10) and result["reminders"] == []
@@ -73,7 +73,7 @@ def test_health_shows_the_simulated_date_setting(monkeypatch, tmp_path):
 
     from backend import store
     from backend.api.main import app
-    monkeypatch.delenv("APP_PASSWORD", raising=False)
+    monkeypatch.setenv("ALLOW_NO_PASSWORD", "1")
     monkeypatch.delenv("K_SERVICE", raising=False)
     monkeypatch.setattr(store, "DB_PATH", tmp_path / "app.sqlite")
     monkeypatch.setenv("SIMULATED_TODAY", "2025-01-15")

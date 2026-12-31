@@ -1,16 +1,21 @@
-// TanStack Query hooks (cache keys below). Sign-in and sign-out drop the whole cache.
+// TanStack Query hooks (cache keys below). Signing in or out drops the whole cache.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback } from 'react'
-import { api } from './client'
-import type { ApprovalRow, CaseDetail, CaseSummary, Created, DeadlineRow, DocumentRead, DraftKind, EmailSent, EventIn, FoundFacts, Health, Lifecycle, LoginIn, NewCase, ProgressRow, ReminderSetup, ReplyReading, Rules, Source, UploadedDocument } from './types'
+import { api, leaveAfterSignOut } from './client'
+import type { Advisor, AdvisorRow, ApprovalRow, CaseDetail, CaseSummary, ClientDetail, ClientIn, ClientRow, ConsentSentence, Created, DeadlineRow, DocumentRead, DocumentsIn, DraftKind, EmailSent, EventIn, FoundFacts, Health, Lifecycle, LoginIn, NewCase, ProgressRow, ReminderSetup, ReplyReading, Rules, Source } from './types'
 
 export const keys = {
   cases: ['cases'] as const,
   case: (id: string) => ['case', id] as const,
   progress: (id: string) => ['progress', id] as const,
+  clients: ['clients'] as const,
+  client: (id: string) => ['clients', id] as const,     // under `clients`, so refetching the list refetches it too
+  consent: ['consent'] as const,
   approvals: ['approvals'] as const,
   deadlines: ['deadlines'] as const,
   health: ['health'] as const,
+  me: ['me'] as const,
+  advisors: ['advisors'] as const,
   reminders: ['reminders'] as const,
   rules: ['rules'] as const,
   source: (chunkId: string) => ['source', chunkId] as const,
@@ -18,6 +23,16 @@ export const keys = {
 
 export function useHealth() {
   return useQuery({ queryKey: keys.health, queryFn: () => api<Health>('/api/health'), staleTime: 60_000 })
+}
+
+/** The signed-in advisor (the built-in "Local user" when sign-in is off). */
+export function useMe() {
+  return useQuery({ queryKey: keys.me, queryFn: () => api<Advisor>('/api/me'), staleTime: 60_000 })
+}
+
+/** Every account. Admins only (403 for others). */
+export function useAdvisors() {
+  return useQuery({ queryKey: keys.advisors, queryFn: () => api<AdvisorRow[]>('/api/advisors') })
 }
 
 /** Grounds, rules and deadline rules in plain words (they change only with a new release). */
@@ -62,6 +77,37 @@ export function useApprovals() {
   return useQuery({ queryKey: keys.approvals, queryFn: () => api<ApprovalRow[]>('/api/approvals'), refetchInterval: 30_000 })
 }
 
+const clientPath = (id: string) => `/api/clients/${encodeURIComponent(id)}`
+
+/** The advisor's clients (an admin also gets other advisors', with mine: false). */
+export function useClients() {
+  return useQuery({ queryKey: keys.clients, queryFn: () => api<ClientRow[]>('/api/clients') })
+}
+
+export function useClient(id: string) {
+  return useQuery({ queryKey: keys.client(id), queryFn: () => api<ClientDetail>(clientPath(id)) })
+}
+
+/** Add a client, or replace the details of the one with this id. */
+export function useSaveClient(id?: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (body: ClientIn) =>
+      id ? api<ClientRow>(clientPath(id), { method: 'PUT', json: body }) : api<ClientRow>('/api/clients', { method: 'POST', json: body }),
+    onSuccess: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: keys.clients }),
+        client.invalidateQueries({ queryKey: keys.cases }),      // cases show the client's name
+        client.invalidateQueries({ queryKey: ['case'] }),
+      ]),
+  })
+}
+
+/** The consent sentence to tick before papers are uploaded. Not cached for long: a new wording must be read. */
+export function useConsent() {
+  return useQuery({ queryKey: keys.consent, queryFn: () => api<ConsentSentence>('/api/consent') })
+}
+
 /** After any change to a case: refetch it, the list and the approvals badge. */
 function useInvalidateCase() {
   const client = useQueryClient()
@@ -71,6 +117,7 @@ function useInvalidateCase() {
         client.invalidateQueries({ queryKey: keys.case(id) }),
         client.invalidateQueries({ queryKey: keys.progress(id) }),
         client.invalidateQueries({ queryKey: keys.cases }),
+        client.invalidateQueries({ queryKey: keys.clients }),
         client.invalidateQueries({ queryKey: keys.approvals }),
         client.invalidateQueries({ queryKey: keys.deadlines }),
       ]),
@@ -79,12 +126,13 @@ function useInvalidateCase() {
 }
 
 /** The text of one PDF or photo, with pictures of its scanned pages. Nothing is stored; the page keeps the text until the case is created. */
-export const readFile = (file: File) => api<DocumentRead>('/api/documents/read', { method: 'POST', body: file })
+export const readFile = (file: File, consentVersion: string) =>
+  api<DocumentRead>(`/api/documents/read?consent_version=${encodeURIComponent(consentVersion)}`, { method: 'POST', body: file })
 
 /** Facts found in the papers (one model call). Proposals only: the user accepts each one. */
 export function useFindFacts() {
   return useMutation({
-    mutationFn: (documents: UploadedDocument[]) => api<FoundFacts>('/api/documents/facts', { method: 'POST', json: { documents } }),
+    mutationFn: (body: DocumentsIn) => api<FoundFacts>('/api/documents/facts', { method: 'POST', json: body }),
   })
 }
 
@@ -164,19 +212,19 @@ export function useReviseDraft(id: string, kind: DraftKind) {
 
 export { useInvalidateCase }
 
-/** Sign in with the app's password. The API sets an http-only cookie; cached data is dropped. */
+/** Sign in with an advisor's email and password. The API sets an http-only cookie; cached data is dropped. */
 export function useSignIn() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (password: string) => api<null>('/api/login', { method: 'POST', json: { password } satisfies LoginIn }),
+    mutationFn: (account: LoginIn) => api<null>('/api/login', { method: 'POST', json: account }),
     onSuccess: () => queryClient.clear(),
   })
 }
 
+/** Ends the session and leaves for the sign-in page (a full page load, which drops the cache). */
 export function useSignOut() {
-  const queryClient = useQueryClient()
   return useMutation({
     mutationFn: () => api<null>('/api/logout', { method: 'POST' }),
-    onSuccess: () => queryClient.clear(),
+    onSuccess: leaveAfterSignOut,
   })
 }

@@ -1,7 +1,8 @@
 import { useMemo, useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { readFile, useCreateCase, useFindFacts, useHealth } from '../api/queries'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { readFile, useClients, useCreateCase, useFindFacts, useHealth } from '../api/queries'
 import type { FoundFact } from '../api/types'
+import { ClientSection } from '../components/ClientSection'
 import { DoctorAdvisedField } from '../components/DoctorAdvisedField'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { Field } from '../components/Field'
@@ -23,6 +24,13 @@ export function NewCasePage() {
   const navigate = useNavigate()
   const health = useHealth()
   const create = useCreateCase()
+  const [params] = useSearchParams()
+  const clients = useClients()
+  const [picked, setPicked] = useState(params.get('client') ?? '')
+  const [consent, setConsent] = useState<string | null>(null)
+  const [clientErrors, setClientErrors] = useState<{ client?: string; consent?: string }>({})
+  // An id in the address that is not one of the advisor's own clients counts as nothing chosen.
+  const clientId = clients.data?.some((c) => c.id === picked && c.mine) ? picked : ''
   const [form, setForm] = useState<CaseForm>(EMPTY_FORM)
   const [errors, setErrors] = useState<FormErrors>({})
   const [papers, setPapers] = useState<Paper[]>([])
@@ -58,7 +66,14 @@ export function NewCasePage() {
     find.reset()
   }
 
+  function pickClient(id: string) {
+    setPicked(id)
+    setConsent(null)     // it was another client's
+    setClientErrors((e) => ({ ...e, client: undefined }))
+  }
+
   function addPapers(files: File[]) {
+    if (!clientId || !consent) return
     const added = files.slice(0, MAX_PAPERS - papers.length).map((file, i) => ({ file, key: `${Date.now()}-${i}` }))
     changePapers((all) => [
       ...all,
@@ -66,7 +81,7 @@ export function NewCasePage() {
     ])
     for (const { file, key } of added) {
       const done = (result: Partial<Paper>) => setPapers((all) => all.map((p) => (p.key === key ? { ...p, ...result } : p)))
-      readFile(file).then(
+      readFile(file, consent).then(
         (r) => done({ state: 'read', pages: r.pages, unreadable: r.unreadable_pages ?? [], scans: r.scans ?? [] }),
         (error: unknown) => done({ state: 'failed', error }),
       )
@@ -77,6 +92,15 @@ export function NewCasePage() {
     event.preventDefault()
     const found = checkForm(form, today)
     setErrors(found)
+    setClientErrors({
+      client: clientId ? undefined : 'Choose the client, or add one.',
+      consent: consent ? undefined : 'Tick this once your client has agreed.',
+    })
+    if (!clientId || !consent) {
+      const first = clientId ? 'consent' : document.getElementById('client_id') ? 'client_id' : 'client_name'
+      document.getElementById(first)?.focus()
+      return
+    }
     if (Object.keys(found).length > 0) {
       document.getElementById(Object.keys(found)[0])?.focus()
       return
@@ -86,10 +110,12 @@ export function NewCasePage() {
       document.getElementById(`kind-${unnamed.key}`)?.focus()     // it would not be saved with the case
       return
     }
-    create.mutate(toNewCase(form, documents, sources), { onSuccess: (created) => navigate(`/cases/${created.id}`) })
+    create.mutate(toNewCase(form, clientId, consent, documents, sources), { onSuccess: (created) => navigate(`/cases/${created.id}`) })
   }
 
+  const clientState = clientErrors.client || clientErrors.consent ? ('error' as const) : clientId && consent ? ('done' as const) : ('todo' as const)
   const index = [
+    { id: 'section-client', title: 'Client', state: clientState },
     { id: 'papers', title: 'Your papers', state: papers.some((p) => p.state === 'read') ? ('done' as const) : ('optional' as const) },
     ...FORM_SECTIONS.map((sec) => ({ id: `section-${sec.key}`, title: sec.title, state: sectionState(form, errors, sec.fields) })),
   ]
@@ -123,12 +149,20 @@ export function NewCasePage() {
         </div>
       </aside>
       <form onSubmit={submit} noValidate className="flex min-w-0 flex-col gap-6">
+        <ClientSection
+          clientId={clientId}
+          onClient={pickClient}
+          consent={consent}
+          onConsent={(version) => { setConsent(version); setClientErrors((e) => ({ ...e, consent: undefined })) }}
+          errors={clientErrors}
+        />
         <PaperUpload
           papers={papers}
+          allowed={Boolean(clientId && consent)}
           onAdd={addPapers}
           onChange={(key, kind) => changePapers((all) => all.map((p) => (p.key === key ? { ...p, kind } : p)))}
           onRemove={(key) => changePapers((all) => all.filter((p) => p.key !== key))}
-          onFind={() => find.mutate(documents, { onSuccess: (r) => { setFacts(r.facts); setSources({}) } })}
+          onFind={() => consent && find.mutate({ client_id: clientId, consent: { agreed: true, version: consent }, documents }, { onSuccess: (r) => { setFacts(r.facts); setSources({}) } })}
           finding={find.isPending}
           error={find.error}
           found={facts && new Set(facts.map((f) => f.field)).size}
@@ -198,7 +232,7 @@ export function NewCasePage() {
         </FormSection>
 
         {create.isError && <ErrorMessage error={create.error} />}
-        {Object.keys(errors).some((k) => errors[k as keyof CaseForm]) && (
+        {(clientErrors.client || clientErrors.consent || Object.keys(errors).some((k) => errors[k as keyof CaseForm])) && (
           <p role="alert" className="text-sm text-chip-red">Some fields need attention (marked in red).</p>
         )}
 

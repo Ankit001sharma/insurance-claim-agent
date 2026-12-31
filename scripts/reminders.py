@@ -5,6 +5,7 @@
     python -m scripts.reminders --test                        send a test email to REMINDER_TO
     python -m scripts.reminders                               send the reminders due today
 
+Each advisor gets one email about their own cases; REMINDER_TO gets the cases with no active advisor to email.
 Settings come from .env: SMTP_USER, SMTP_PASSWORD (a Gmail app password), REMINDER_TO, and optionally
 REMINDER_DAYS (30,7,1), APP_URL, SMTP_HOST, SMTP_PORT, MAIL_FROM. See backend/notify/.
 """
@@ -28,7 +29,7 @@ def main() -> int:
         set_today(args.today)
     try:
         if args.test:
-            print("Test email sent to " + ", ".join(reminders.send_test()))
+            print("Test email sent to " + ", ".join(reminders.send_test(mail.recipients())))
             return 0
         result = reminders.run(dry_run=args.dry_run)
     except (mail.MailError, ValueError) as e:
@@ -41,9 +42,10 @@ def main() -> int:
     if result["sent"]:
         print(f"{result['today']}: sent {len(items)} reminder(s) to {', '.join(result['to'])}.")
     else:
-        subject, body = reminders.compose(items, result["today"], reminders.app_url())
-        print(f"{result['today']}: {len(items)} reminder(s) due (dry run, nothing sent).\n")
-        print(f"Subject: {subject}\n\n{body}")
+        print(f"{result['today']}: {len(items)} reminder(s) due (dry run, nothing sent).")
+        for email in result["emails"]:
+            subject, body = reminders.compose(email["reminders"], result["today"], reminders.app_url(), email["fallback"])
+            print(f"\nTo: {', '.join(email['to']) or 'nobody (REMINDER_TO is not set)'}\nSubject: {subject}\n\n{body}")
         if reminders.problems():
             print("\nNot set up yet: " + " ".join(reminders.problems()))
     return 0

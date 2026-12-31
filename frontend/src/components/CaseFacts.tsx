@@ -1,5 +1,5 @@
 import type { CaseDetail } from '../api/types'
-import { FACT_LABELS, showDate, showRupees } from '../lib/labels'
+import { FACT_LABELS, showDate, showDateTime, showRupees } from '../lib/labels'
 import { CitationChip } from './CitationChip'
 import { Panel } from './Panel'
 
@@ -38,6 +38,14 @@ export function CaseFacts({ item }: { item: CaseDetail }) {
             </dd>
           </div>
         ))}
+        <div>
+          <dt className="text-xs text-muted">Client's consent</dt>
+          <dd className="break-words">
+            {item.consent
+              ? <>“{item.consent.sentence}” Ticked by {item.consent.advisor_name}, {showDateTime(item.consent.at)} (wording version {item.consent.version}).</>
+              : 'Not recorded: this case was made before consent was asked for.'}
+          </dd>
+        </div>
       </dl>
     </Panel>
   )

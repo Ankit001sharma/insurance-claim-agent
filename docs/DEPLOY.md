@@ -15,7 +15,8 @@ Every command below is for **PowerShell**, run from the repository root.
 > (`backend/core/privacy.py`). Langfuse gets no case text. The medical details still go to Gemini, and
 > on the free tier Google may use what it is sent to improve its products (check Google's current Gemini
 > API terms). A name typed without a label or title ("my husband Ramesh") is caught only if it is the
-> patient's name given on the new case form.
+> patient's or the client's name given on the new case form. The client's phone and email are caught too, however
+> the phone is spaced.
 > Before real patients' papers: use a paid Gemini key (or another provider that does not train on what it
 > is sent), and leave `TRACE_CONTENT` unset.
 
@@ -29,11 +30,13 @@ PDF changes). The index is uploaded with the source; `.gcloudignore` makes sure 
 ```powershell
 docker build -t claim-fighter .
 $secret = python -c "import secrets; print(secrets.token_hex(32))"
-docker run --rm -p 8080:8080 -e AGENTS_FAKE=1 -e APP_PASSWORD=try-me -e SESSION_SECRET=$secret claim-fighter
+docker run --rm -p 8080:8080 -e AGENTS_FAKE=1 -e ADMIN_EMAIL=me@example.com -e ADMIN_PASSWORD=try-me-locally `
+  -e SESSION_SECRET=$secret claim-fighter
 ```
 
-Open http://localhost:8080, sign in with `try-me`, create a case. Ctrl+C stops it (its cases are
-gone with it). Without `APP_PASSWORD` and `SESSION_SECRET` the app refuses to start, on purpose.
+Open http://localhost:8080, sign in with `me@example.com` and `try-me-locally`, create a case. Ctrl+C stops it (its cases are
+gone with it). Without `ADMIN_EMAIL`, `ADMIN_PASSWORD` and `SESSION_SECRET` the app
+refuses to start, on purpose.
 
 ## 1. Names used below (set these in every new PowerShell window)
 
@@ -83,7 +86,8 @@ function New-AppSecret($name, $value) {
 }
 
 New-AppSecret gemini-api-key (Read-Host "Gemini API key")
-New-AppSecret app-password (Read-Host "Password for the app (long; share it only with testers)")
+New-AppSecret admin-email (Read-Host "Your email (the first admin account)")
+New-AppSecret admin-password (Read-Host "Password for that account (12 characters or more)")
 New-AppSecret session-secret (python -c "import secrets; print(secrets.token_hex(32))")
 # Optional, for Langfuse traces:
 New-AppSecret langfuse-public-key (Read-Host "Langfuse public key")
@@ -94,7 +98,7 @@ The app runs as its own service account that can read these secrets and nothing 
 
 ```powershell
 gcloud iam service-accounts create claim-fighter-run --display-name "Claim Fighter (Cloud Run)"
-foreach ($s in "gemini-api-key", "app-password", "session-secret", "langfuse-public-key", "langfuse-secret-key") {
+foreach ($s in "gemini-api-key", "admin-email", "admin-password", "session-secret", "langfuse-public-key", "langfuse-secret-key") {
   gcloud secrets add-iam-policy-binding $s --member "serviceAccount:$RUN_SA" --role roles/secretmanager.secretAccessor
 }
 ```
@@ -117,13 +121,13 @@ gcloud run deploy claim-fighter --image "${IMAGE}:v1" --region $REGION `
   --service-account $RUN_SA --allow-unauthenticated `
   --min-instances 0 --max-instances 1 --memory 2Gi --cpu 1 --no-cpu-throttling --timeout 3600 `
   --set-env-vars "AGENTS_FAKE=1,ALLOW_SIMULATED_TODAY=0,TRACING=off,LLM_MIN_INTERVAL_SECONDS=5,MAX_COST_PER_CASE_USD=0.50" `
-  --set-secrets "GEMINI_API_KEY=gemini-api-key:latest,APP_PASSWORD=app-password:latest,SESSION_SECRET=session-secret:latest"
+  --set-secrets "GEMINI_API_KEY=gemini-api-key:latest,ADMIN_EMAIL=admin-email:latest,ADMIN_PASSWORD=admin-password:latest,SESSION_SECRET=session-secret:latest"
 ```
 
 Why these flags:
-- `--allow-unauthenticated`: browsers can reach the page; the app's own password protects every
+- `--allow-unauthenticated`: browsers can reach the page; the app's own sign-in protects every
   `/api` route (only `/api/health`, the sign-in and the reminder run, which checks its own token, are open).
-  Sign-in is rate-limited: 5 wrong passwords from one address lock it out for 15 minutes, and 50 in an hour
+  Sign-in is rate-limited: 5 wrong passwords from one address, or for one email, lock it out for 15 minutes, and 50 in an hour
   lock everyone out for the rest of that hour. The address is the last X-Forwarded-For entry, which Google's
   front end adds. If you ever put a load balancer in front of Cloud Run, that entry becomes the balancer's
   address, so change `_client` in backend/api/routes/signin.py first.
@@ -150,7 +154,7 @@ gcloud run services describe claim-fighter --region $REGION --format "value(stat
 ```
 
 **First check:** open the URL in a private window: it shows the welcome page, and "See a sample case" opens
-the sample without a password. Then sign in, open Settings (it should say "Fake agents", "Temporary"
+the sample without a password. Then sign in with the admin email and password, open Settings (it should say "Fake agents", "Temporary"
 storage and "Password protected"), then create a case and follow it to its drafts.
 
 ## 6. One real case (uses the model quota)
@@ -223,10 +227,13 @@ in it**: `gcloud sql instances patch claims --no-deletion-protection`, then
 
 ## 8. Email reminders before deadlines (optional, free)
 
-Once a day Cloud Scheduler asks the app to check every open case. You get one email when your own
+Once a day Cloud Scheduler asks the app to check every open case. Each advisor gets one email, at the address of
+their account, about their own cases only. `REMINDER_TO` is the fallback: it gets the cases with no active advisor
+(a disabled account), so nobody misses a deadline. An email goes out when the client's own
 deadline (the last day to go to the Ombudsman) is 30, 7 and 1 day away, and one when any deadline
 passes. Each reminder is sent once. The email gives the case number, insurer, deadline and date, with a
-link: no medical details. **Use it with Postgres (step 7):** with temporary storage the cases
+link: no medical details. If one address is refused, the others still get theirs and the run answers 502.
+**Use it with Postgres (step 7):** with temporary storage the cases
 themselves are lost when the app stops.
 
 **Gmail app password.** Sending uses a Gmail account's SMTP server. A separate Gmail account just for
@@ -254,7 +261,7 @@ Optional: `REMINDER_DAYS` (default `30,7,1`), `SMTP_HOST`/`SMTP_PORT` for anothe
 `MAIL_FROM`.
 
 **Check:** Settings > Email reminders shows no problems; press "Send a test email" and look in the
-inbox (and spam).
+inbox (and spam) of the account you are signed in with.
 
 The daily job, at 9 am India time:
 
@@ -278,7 +285,54 @@ Gmail refused (the reminders are then tried again the next day); see Logs below,
 On your computer: put the same `SMTP_*`, `REMINDER_TO` and `APP_URL` in `.env`, then
 `python -m scripts.reminders --dry-run` (shows what is due, sends nothing), `--test`, or no option to send.
 
-## 9. Later
+## 9. Advisor accounts (needs step 7)
+
+There is no sign-up page: you make every account. The first one, your admin, is made from `ADMIN_EMAIL` and
+`ADMIN_PASSWORD` when the app starts with no admin. **Other accounts need Postgres:** with temporary storage they
+are lost at the next restart (the app prints a warning about this when it starts).
+
+An advisor sees only their own clients, cases, papers, drafts, deadlines and reminders. An admin sees every client and case, so make
+admins only of people who may read every client's papers.
+
+You run the account commands on your computer, connected to the live database through Google's Cloud SQL Auth
+Proxy. Once: `gcloud components install cloud-sql-proxy`. Then, with the names from step 1, in one window
+(leave it open):
+
+```powershell
+cloud-sql-proxy --gcloud-auth --port 5433 "${PROJECT}:${REGION}:claims"
+```
+
+In a second window, from the repository root (names from step 1 again, and `.venv\Scripts\activate`):
+
+```powershell
+$env:POSTGRES_URL = (gcloud secrets versions access latest --secret postgres-url) -replace '@/claims\?host=.*$', '@127.0.0.1:5433/claims'
+python -m scripts.advisors list
+```
+
+**The first line printed must say `Database: Postgres, 127.0.0.1 / claims`.** If it names a file in `data/app`, you
+are changing your own computer's database: delete the `POSTGRES_URL=` line from `.env` (it wins over the window's
+setting) and try again. Then:
+
+```powershell
+python -m scripts.advisors add asha@example.com --name "Asha Rao" --firm "Rao Insurance" --licence "POSP-123"
+python -m scripts.advisors reset-password asha@example.com     # signs them out everywhere
+python -m scripts.advisors disable asha@example.com            # signs them out; their cases are kept
+Remove-Item Env:POSTGRES_URL                                   # when done; then Ctrl+C in the first window
+```
+
+Passwords are asked for, never typed on the command line. Give each advisor theirs in person or by phone.
+`--admin` makes another admin. The last active admin cannot be disabled. An admin sees the list of accounts, with
+who is disabled and when each last signed in, in the web app under Settings.
+
+**Check it once with two accounts:** add a client and a case as one advisor, then sign in as the other in a private
+window and open the first one's case address. It must say "No case CF-...". Use made-up details.
+
+**If you deployed before 31 Dec 2026 (one shared password):** make the `admin-email` and `admin-password` secrets
+(step 3, with the loop that lets the app read them), then deploy the new version with
+`--update-secrets "ADMIN_EMAIL=admin-email:latest,ADMIN_PASSWORD=admin-password:latest" --remove-secrets APP_PASSWORD`,
+and delete the old one: `gcloud secrets delete app-password`. The admin gets the existing cases.
+
+## 10. Later
 
 A new version or a restart marks an assessment that is still running as failed; press Retry on it.
 
@@ -289,12 +343,13 @@ gcloud builds submit --tag "${IMAGE}:v2"
 gcloud run deploy claim-fighter --image "${IMAGE}:v2" --region $REGION     # keeps the other settings
 ```
 
-Change the password (this also signs everyone out):
+Change a password: see "Advisor accounts" (step 9). Changing the `admin-password` secret does nothing once the admin
+account exists. To sign everyone out, add a new version of `session-secret` and update the service:
 
 ```powershell
-$file = New-TemporaryFile; [IO.File]::WriteAllText($file, (Read-Host "New password"))
-gcloud secrets versions add app-password --data-file $file; Remove-Item $file
-gcloud run services update claim-fighter --region $REGION --update-secrets APP_PASSWORD=app-password:latest
+$file = New-TemporaryFile; [IO.File]::WriteAllText($file, (python -c "import secrets; print(secrets.token_hex(32))"))
+gcloud secrets versions add session-secret --data-file $file; Remove-Item $file
+gcloud run services update claim-fighter --region $REGION --update-secrets SESSION_SECRET=session-secret:latest
 ```
 
 Logs (start-up errors, such as a missing secret, show here):

@@ -11,8 +11,8 @@ text, so a quote the model copied with a placeholder in it still matches its sou
 What it finds: values after a label ("Patient name", "Policy No.", "DOB", "Address:"), after a title
 ("Mr.", "Smt.", "Dr."), and things with a fixed shape (phone, email, Aadhaar, PAN). What it does not:
 a name typed with no label or title ("my husband Ramesh"), unless it is the patient's name given on the case
-(`with known_names(case_input.get("patient_name")):`): that name and its parts are hidden wherever they
-appear. Values that also appear in the knowledge base
+(`with known_names(case_input.get("patient_name")):`) or the client's (`with hide_client(client):`): those names
+and their parts, and the client's phone and email however they are written, are hidden wherever they appear. Values that also appear in the knowledge base
 (insurer helplines, Ombudsman office addresses, IRDAI officers) are public and are left as they are. Medical details are not hidden: the agents need
 them. So this lowers what the provider sees; it does not make it safe to send real papers to a provider that
 may train on them (docs/DEPLOY.md, "Before real users").
@@ -67,6 +67,7 @@ MIN_NAME_PART = 4      # parts of a found name this long are hidden on their own
 MIN_KNOWN_PART = 3     # the same for a name the user gave: "Ram" too (it is known to be a name)
 TITLES = {"mr", "mrs", "ms", "miss", "shri", "sri", "smt", "kum", "kumari", "dr", "master", "baby", "late"}
 _known: ContextVar[tuple[str, ...]] = ContextVar("known_names", default=())
+_known_contacts: ContextVar[tuple[tuple[str, re.Pattern], ...]] = ContextVar("known_contacts", default=())
 
 
 @contextmanager
@@ -83,6 +84,31 @@ def known_names(*names: str | None):
 
 def active_names() -> tuple[str, ...]:
     return _known.get()
+
+
+def _phone_pattern(phone: str) -> re.Pattern:
+    """This number however it is written: spaces, dashes, dots or brackets between any digits, with or without
+    +91, 0091 or 0 in front."""
+    digits = re.sub(r"\D", "", phone)
+    if len(digits) > 10:
+        digits = re.sub(r"^(?:0091|91|0)(?=\d{10}$)", "", digits)
+    return re.compile(r"(?<!\d)(?:(?:\+|00)?91[ \t\-.()]*|0[ \t\-.()]*)?" + r"[ \t\-.()]*".join(digits) + r"(?!\d)")
+
+
+@contextmanager
+def hide_client(client: dict | None):
+    """Hides the client's name, phone and email in every model call made inside. None: a case with no client."""
+    contacts = []
+    if client and client.get("phone"):
+        contacts.append(("PHONE", _phone_pattern(client["phone"])))
+    if client and client.get("email"):
+        contacts.append(("EMAIL", re.compile(re.escape(client["email"]), re.IGNORECASE)))
+    token = _known_contacts.set(_known_contacts.get() + tuple(contacts))
+    try:
+        with known_names(client["name"] if client else None):
+            yield
+    finally:
+        _known_contacts.reset(token)
 
 
 def _known_values(name: str) -> list[str]:
@@ -166,9 +192,11 @@ class Key:
         if not self.values or not text:
             return text
         if self._pattern is None:
+            # Whole words only; a phone number also when letters touch it ("Mob9876543210").
+            edges = {v: (r"(?<!\d)", r"(?!\d)") if p.startswith("[PHONE_") else
+                     (r"(?<![A-Za-z0-9])", r"(?![A-Za-z0-9])") for v, p in self.values.items()}
             longest_first = sorted(self.values, key=len, reverse=True)
-            self._pattern = re.compile(r"(?<![A-Za-z0-9])(?:" + "|".join(map(re.escape, longest_first))
-                                       + r")(?![A-Za-z0-9])")
+            self._pattern = re.compile("|".join(edges[v][0] + re.escape(v) + edges[v][1] for v in longest_first))
         return self._pattern.sub(lambda m: self.values[m.group(0)], text)
 
     def show(self, text: str | None, in_json: bool = False) -> str | None:
@@ -211,6 +239,10 @@ def mask_messages(messages: list[dict]) -> tuple[list[dict], Key]:
     for name in _known.get():            # first, so the patient is [PERSON_1]
         for value in _known_values(name):
             key.add("PERSON", value)
+    for kind, pattern in _known_contacts.get():
+        for text, _ in texts:
+            for m in pattern.finditer(text):
+                key.add(kind, m.group(0))
     names, public = [], public_values()
     for text, _ in texts:
         for kind, value in find(text):

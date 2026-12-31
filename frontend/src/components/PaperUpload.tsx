@@ -8,6 +8,8 @@ import { Spinner } from './Spinner'
 
 type Props = {
   papers: Paper[]
+  /** Papers can be added only once the client is chosen and their consent is ticked. */
+  allowed: boolean
   onAdd: (files: File[]) => void
   onChange: (key: string, kind: Paper['kind']) => void
   onRemove: (key: string) => void
@@ -18,7 +20,7 @@ type Props = {
 }
 
 /** Optional first step of a new case: drop or choose papers, say what each one is, then look for facts in them. */
-export function PaperUpload({ papers, onAdd, onChange, onRemove, onFind, finding, error, found }: Props) {
+export function PaperUpload({ papers, allowed, onAdd, onChange, onRemove, onFind, finding, error, found }: Props) {
   const input = useRef<HTMLInputElement>(null)
   const [over, setOver] = useState(false)
   const [skipped, setSkipped] = useState<string[]>([])
@@ -26,7 +28,7 @@ export function PaperUpload({ papers, onAdd, onChange, onRemove, onFind, finding
   const unnamed = read.some((p) => !p.kind)
   const busy = papers.some((p) => p.state === 'reading')
   const full = papers.length >= MAX_PAPERS
-  const locked = finding || full
+  const locked = finding || full || !allowed
 
   function take(files: File[]) {
     setSkipped(files.filter((f) => !PAPER_TYPES.includes(f.type)).map((f) => f.name))
@@ -59,6 +61,9 @@ export function PaperUpload({ papers, onAdd, onChange, onRemove, onFind, finding
         Use made-up papers only for now, not real medical records: their text is sent to the AI model.
       </p>
 
+      {!allowed && (
+        <p id="papers-locked" className="mt-3 text-sm font-medium">First choose the client and tick their consent, above.</p>
+      )}
       <div
         onDragOver={onDragOver}
         onDragLeave={() => setOver(false)}
@@ -74,7 +79,7 @@ export function PaperUpload({ papers, onAdd, onChange, onRemove, onFind, finding
           <span className="hidden md:inline">Drop PDFs or photos here, or</span>
           <span className="md:hidden">Add PDFs or photos</span>
         </p>
-        <button type="button" onClick={() => input.current?.click()} disabled={locked} className={buttonClass('secondary', 'sm')}>
+        <button type="button" onClick={() => input.current?.click()} disabled={locked} aria-describedby={allowed ? undefined : 'papers-locked'} className={buttonClass('secondary', 'sm')}>
           {papers.length ? 'Choose more files' : 'Choose files'}
         </button>
         <p className="text-xs text-muted">PDF, JPG, PNG or WebP · up to {MAX_PAPERS} papers · clear photos work best</p>
@@ -111,7 +116,7 @@ export function PaperUpload({ papers, onAdd, onChange, onRemove, onFind, finding
 
       {read.length > 0 && (
         <div className="mt-4 flex flex-wrap items-center gap-3">
-          <button type="button" onClick={onFind} disabled={finding || busy || unnamed} className={buttonClass()}>
+          <button type="button" onClick={onFind} disabled={finding || busy || unnamed || !allowed} className={buttonClass()}>
             {finding && <Spinner label="Reading the papers" />}
             {finding ? 'Looking for facts…' : 'Find the facts'}
           </button>

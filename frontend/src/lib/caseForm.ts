@@ -70,8 +70,10 @@ function numberOrNull(value: string): number | null {
   return value.trim() ? Number(value) : null
 }
 
-export function toNewCase(form: CaseForm, documents: UploadedDocument[] = [], sources: FactSources = {}): NewCase {
+export function toNewCase(form: CaseForm, clientId: string, consentVersion: string, documents: UploadedDocument[] = [], sources: FactSources = {}): NewCase {
   return {
+    client_id: clientId,
+    consent: { agreed: true, version: consentVersion },
     patient_name: form.patient_name.trim() || null,
     insurer: form.insurer.trim(),
     rejection_reason_as_written: form.rejection_reason_as_written.trim(),

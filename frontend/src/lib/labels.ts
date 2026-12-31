@@ -37,6 +37,7 @@ export function agentInfo(agent: string): { name: string; tone: Tone } {
 }
 
 const DATE = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+const DATE_TIME = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
 const TIME = new Intl.DateTimeFormat('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
 
 /** "3 Jan 2025" from "2025-01-03" (formatting only; the API does all date arithmetic). */
@@ -44,6 +45,11 @@ export function showDate(iso: string | null | undefined): string {
   if (!iso) return '—'
   const [y, m, d] = iso.slice(0, 10).split('-').map(Number)
   return DATE.format(new Date(y, m - 1, d))
+}
+
+/** A moment (with its time zone), in the reader's own time. */
+export function showDateTime(iso: string): string {
+  return DATE_TIME.format(new Date(iso))
 }
 
 export function showTime(iso: string): string {

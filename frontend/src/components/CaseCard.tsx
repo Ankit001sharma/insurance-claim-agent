@@ -20,7 +20,7 @@ export function CaseCard({ item }: { item: CaseSummary }) {
         <InsurerAvatar name={item.insurer} />
         <div className="min-w-0 flex-1">
           <p className="font-semibold text-ink">{item.insurer}</p>
-          <p className="text-xs text-muted">{item.id}</p>
+          <p className="break-words text-xs text-muted">{item.id}{item.client && ` · ${item.client.name}`}</p>
         </div>
         <DecisionChip jobStatus={item.job_status} decision={item.decision} />
       </div>

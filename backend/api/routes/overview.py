@@ -5,8 +5,15 @@ from fastapi import APIRouter, HTTPException, Request
 
 from backend.agents.medical_evidence import POINTS as MEDICAL_POINTS
 from backend.api import auth, views
-from backend.api.schemas import ApprovalRow, DeadlineRow, Health, Rules, Source
-from backend.core import db, vocab
+from backend.api.schemas import (
+    ApprovalRow,
+    ConsentSentence,
+    DeadlineRow,
+    Health,
+    Rules,
+    Source,
+)
+from backend.core import consent, db, vocab
 from backend.core.citations import source
 from backend.core.clock import env_simulated_today, today
 from backend.core.config import flag, settings
@@ -19,7 +26,7 @@ router = APIRouter(prefix="/api", tags=["overview"])
 def health(request: Request) -> dict:
     """Open to everyone: whether sign-in is needed. Only a signed-in user also gets the settings shown on the
     Settings page (models, storage, fake agents, simulated date): nobody else needs them."""
-    signed_in = auth.signed_in(request.cookies)
+    signed_in = auth.advisor_for(request.cookies) is not None
     if not signed_in:
         return {"ok": True, "today": today(), "password_required": auth.required(), "signed_in": False}
     return {"ok": True, "fake_agents": flag("AGENTS_FAKE"), "today": today(),
@@ -51,13 +58,19 @@ def rules() -> dict:
             "policy_rules": vocab.RULES, "medical_points": MEDICAL_POINTS}
 
 
+@router.get("/consent", response_model=ConsentSentence)
+def consent_sentence() -> dict:
+    """The sentence an advisor ticks before papers are uploaded or a case is made. Send its version back."""
+    return consent.current()
+
+
 @router.get("/deadlines", response_model=list[DeadlineRow])
-def all_deadlines() -> list[dict]:
-    """Every open or overdue deadline across cases, soonest first."""
-    return views.all_deadlines()
+def all_deadlines(advisor: auth.CurrentAdvisor) -> list[dict]:
+    """Every open or overdue deadline across the advisor's cases, soonest first."""
+    return views.all_deadlines(advisor["id"])
 
 
 @router.get("/approvals", response_model=list[ApprovalRow])
-def approvals() -> list[dict]:
+def approvals(advisor: auth.CurrentAdvisor) -> list[dict]:
     """Drafts waiting for a human to approve them."""
-    return views.all_approvals()
+    return views.all_approvals(advisor["id"])

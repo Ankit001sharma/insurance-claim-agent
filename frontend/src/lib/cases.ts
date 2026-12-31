@@ -12,6 +12,12 @@ export function byNextDeadline(cases: CaseSummary[]): CaseSummary[] {
   })
 }
 
+/** The clients who have cases in this list, by name. (Cases from before clients were added have none.) */
+export function clientsOf(cases: CaseSummary[]): { id: string; name: string }[] {
+  const byId = new Map(cases.flatMap((c) => (c.client ? [[c.client.id, c.client] as const] : [])))
+  return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name))
+}
+
 export function shorten(text: string, max = 70): string {
   return text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`
 }

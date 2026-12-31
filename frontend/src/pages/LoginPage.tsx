@@ -52,17 +52,24 @@ export function LoginPage() {
   const navigate = useNavigate()
   const health = useHealth()
   const signIn = useSignIn()
+  const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
 
   if (health.data && (!health.data.password_required || health.data.signed_in)) return <Navigate to={next} replace />
 
   async function submit(e: FormEvent) {
     e.preventDefault()
-    const ok = await signIn.mutateAsync(password).then(() => true, () => false)
+    const ok = await signIn.mutateAsync({ email, password }).then(() => true, () => false)
     if (ok) navigate(next, { replace: true })
   }
 
   const wrong = signIn.error instanceof ApiError && signIn.error.status === 401
+  const field = {
+    required: true,
+    'aria-invalid': wrong || undefined,
+    'aria-describedby': wrong ? 'login-error' : undefined,
+    className: `min-h-11 rounded-lg border bg-white px-3 focus:border-accent ${wrong ? 'border-chip-red' : 'border-line-strong'}`,
+  }
   return (
     <main className="grid min-h-full bg-page md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
       <BrandPanel />
@@ -72,33 +79,41 @@ export function LoginPage() {
           <p className="mt-2 text-muted">This app holds health and personal details, so it is password protected.</p>
           <form onSubmit={submit} className="mt-8 flex flex-col gap-4" noValidate>
             <div className="flex flex-col gap-1">
+              <label htmlFor="email" className="font-medium">Email</label>
+              <input
+                id="email"
+                type="email"
+                autoComplete="username"
+                autoFocus
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                {...field}
+              />
+            </div>
+            <div className="flex flex-col gap-1">
               <label htmlFor="password" className="font-medium">Password</label>
               <input
                 id="password"
                 type="password"
                 autoComplete="current-password"
-                required
-                autoFocus
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                aria-invalid={wrong || undefined}
-                aria-describedby={wrong ? 'password-error' : undefined}
-                className={`min-h-11 rounded-lg border bg-white px-3 focus:border-accent ${wrong ? 'border-chip-red' : 'border-line-strong'}`}
+                {...field}
               />
               {wrong && (
-                <p id="password-error" role="alert" className="text-sm text-chip-red">
-                  That password is not right. Try again.
+                <p id="login-error" role="alert" className="text-sm text-chip-red">
+                  That email or password is not right. Try again.
                 </p>
               )}
             </div>
             {signIn.error && !wrong && <ErrorMessage error={signIn.error} />}
-            <button type="submit" disabled={signIn.isPending || !password} className={buttonClass()}>
+            <button type="submit" disabled={signIn.isPending || !email.trim() || !password} className={buttonClass()}>
               {signIn.isPending && <Spinner label="Signing in" />}
               Sign in
             </button>
           </form>
           <p className="mt-8 text-sm text-muted">
-            No password?{' '}
+            No account?{' '}
             <a href={SAMPLE_CASE_URL} className="font-medium text-accent-strong underline">See a sample case</a>{' '}
             made from synthetic papers.
           </p>

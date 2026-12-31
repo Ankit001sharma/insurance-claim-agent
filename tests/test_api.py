@@ -16,6 +16,7 @@ from backend.api import jobs
 from backend.api.main import app
 from backend.api.routes import cases as case_routes
 from backend.graph import lifecycle
+from tests.clients import for_client
 
 TODAY = {"X-Simulated-Today": "2025-01-22"}
 CASE = {
@@ -40,7 +41,8 @@ def make_client(monkeypatch, tmp_path):
     monkeypatch.setenv("AGENTS_FAKE", "1")
     monkeypatch.setenv("ALLOW_SIMULATED_TODAY", "1")
     monkeypatch.setenv("TRACING", "off")
-    monkeypatch.delenv("APP_PASSWORD", raising=False)  # sign-in has its own tests (test_auth.py)
+    monkeypatch.setenv("ALLOW_NO_PASSWORD", "1")       # sign-in has its own tests (test_auth.py, test_advisors.py)
+    monkeypatch.delenv("K_SERVICE", raising=False)
     monkeypatch.setattr("backend.core.llm.completion",
                         lambda *a, **k: pytest.fail("the API called a real model"))
     monkeypatch.setattr(store, "DB_PATH", tmp_path / "app.sqlite")
@@ -67,7 +69,7 @@ def _events(client, case_id: str, **params) -> list[tuple[str, dict]]:
 
 
 def _create(client, body=None) -> str:
-    r = client.post("/api/cases", json=body or CASE)
+    r = client.post("/api/cases", json=for_client(client, body or CASE))
     assert r.status_code == 201, r.text
     case_id = r.json()["id"]
     assert _events(client, case_id)[-1][0] == "done"
@@ -82,7 +84,7 @@ def test_health_shows_fake_agents_and_simulated_date(client):
 
 
 def test_create_stream_done_then_case_shows_decision_and_stage(client):
-    r = client.post("/api/cases", json=CASE)
+    r = client.post("/api/cases", json=for_client(client, CASE))
     assert r.status_code == 201 and r.json()["id"] == "CF-0001"
     events = _events(client, "CF-0001")
     steps = [d for e, d in events if e == "step"]
@@ -131,7 +133,7 @@ def test_stream_resumes_after_last_seen_step(client):
     {"surprise": "field"},
 ])
 def test_invalid_case_is_422(client, change):
-    assert client.post("/api/cases", json={**CASE, **change}).status_code == 422
+    assert client.post("/api/cases", json={**for_client(client, CASE), **change}).status_code == 422
 
 
 def test_unknown_case_is_404(client):
@@ -153,8 +155,8 @@ def test_refused_event_comes_back_in_last_error(client):
 
 def test_actions_on_a_case_being_assessed_or_closed_are_409(client, monkeypatch):
     real = jobs.submit_assessment
-    monkeypatch.setattr(jobs, "submit_assessment", lambda case_id: None)     # stays queued
-    queued = client.post("/api/cases", json=CASE).json()["id"]
+    monkeypatch.setattr(jobs, "submit_assessment", lambda advisor_id, case_id: None)     # stays queued
+    queued = client.post("/api/cases", json=for_client(client, CASE)).json()["id"]
     assert client.post(f"/api/cases/{queued}/events", json={"kind": "complaint_sent"}).status_code == 409
     assert client.post(f"/api/cases/{queued}/retry").status_code == 409
     monkeypatch.setattr(jobs, "submit_assessment", real)
@@ -172,7 +174,7 @@ def test_failed_assessment_can_be_retried(client, monkeypatch):
             raise RuntimeError("model unavailable")
         return real(case_input, decision)
     monkeypatch.setattr(fake, "canned_assessment", flaky)
-    case_id = client.post("/api/cases", json=CASE).json()["id"]
+    case_id = client.post("/api/cases", json=for_client(client, CASE)).json()["id"]
     # plain words on screen (audit B11); the exception's own text goes to the server log
     assert _events(client, case_id)[-1] == ("failed", {"job_status": "failed", "error": (
         "The assessment failed (RuntimeError). Retry; if it fails again, the server log has the details.")})
@@ -265,7 +267,8 @@ def test_docs_list_every_route(client):
               "/api/cases/{case_id}/retry", "/api/cases/{case_id}/events", "/api/cases/{case_id}/check",
               "/api/cases/{case_id}/reply", "/api/cases/{case_id}/drafts/{kind}",
               "/api/cases/{case_id}/drafts/{kind}/approve", "/api/cases/{case_id}/drafts/{kind}/revise",
-              "/api/sources/{chunk_id}", "/api/rules", "/api/deadlines", "/api/approvals", "/api/login", "/api/logout"):
+              "/api/sources/{chunk_id}", "/api/rules", "/api/deadlines", "/api/approvals", "/api/login", "/api/logout",
+              "/api/me"):
         assert p in paths, p
 
 

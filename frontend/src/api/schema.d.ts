@@ -15,8 +15,8 @@ export interface paths {
         put?: never;
         /**
          * Login
-         * @description Checks the password and sets the session cookie. With no password set there is nothing to do.
-         *     429 (with Retry-After) after too many wrong passwords.
+         * @description Checks the email and password and sets the session cookie. With sign-in off (local development) there is
+         *     nothing to do. 429 (with Retry-After) after too many wrong passwords.
          */
         post: operations["login_api_login_post"];
         delete?: never;
@@ -42,6 +42,88 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Me
+         * @description The signed-in advisor.
+         */
+        get: operations["me_api_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/advisors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Advisors
+         * @description Every account, disabled ones too. Admins only (403): advisors do not see each other.
+         */
+        get: operations["list_advisors_api_advisors_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Clients */
+        get: operations["list_clients_api_clients_get"];
+        put?: never;
+        /** Create Client */
+        post: operations["create_client_api_clients_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clients/{client_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Client
+         * @description The client and their cases.
+         */
+        get: operations["get_client_api_clients__client_id__get"];
+        /**
+         * Update Client
+         * @description Replace the client's details: a phone or email left out is removed.
+         */
+        put: operations["update_client_api_clients__client_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/cases": {
         parameters: {
             query?: never;
@@ -49,12 +131,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Cases */
+        /**
+         * List Cases
+         * @description The advisor's own cases; every case for an admin.
+         */
         get: operations["list_cases_api_cases_get"];
         put?: never;
         /**
          * Create Case
-         * @description Store the case and start the assessment in the background (watch it on /stream).
+         * @description Store the case and start the assessment in the background (watch it on /stream). Refused without the
+         *     client's consent (422) or a client of the advisor's own (404).
          */
         post: operations["create_case_api_cases_post"];
         delete?: never;
@@ -291,7 +377,8 @@ export interface paths {
         put?: never;
         /**
          * Facts
-         * @description Facts found in the papers, each with its quote and page (one model call). Only proposals.
+         * @description Facts found in the papers, each with its quote and page (one model call, with the client's name, phone
+         *     and email hidden). Only proposals.
          */
         post: operations["facts_api_documents_facts_post"];
         delete?: never;
@@ -361,6 +448,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consent Sentence
+         * @description The sentence an advisor ticks before papers are uploaded or a case is made. Send its version back.
+         */
+        get: operations["consent_sentence_api_consent_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/deadlines": {
         parameters: {
             query?: never;
@@ -370,7 +477,7 @@ export interface paths {
         };
         /**
          * All Deadlines
-         * @description Every open or overdue deadline across cases, soonest first.
+         * @description Every open or overdue deadline across the advisor's cases, soonest first.
          */
         get: operations["all_deadlines_api_deadlines_get"];
         put?: never;
@@ -412,7 +519,7 @@ export interface paths {
         put?: never;
         /**
          * Run
-         * @description Send the reminders due today in one email (none due: no email). Each reminder is sent once.
+         * @description Send the reminders due today, one email to each advisor (none due: no email). Each reminder is sent once.
          */
         post: operations["run_api_reminders_run_post"];
         delete?: never;
@@ -430,7 +537,8 @@ export interface paths {
         };
         /**
          * Setup
-         * @description How reminders are set up, what the next run would send, and the last ones sent.
+         * @description How reminders are set up and, for this advisor's cases (an admin: every case), what the next run would
+         *     send and the last ones sent. `to` is where this advisor's own reminders go.
          */
         get: operations["setup_api_reminders_get"];
         put?: never;
@@ -452,7 +560,7 @@ export interface paths {
         put?: never;
         /**
          * Send Test Email
-         * @description Send a test email to REMINDER_TO. Records nothing. At most one every 30 seconds.
+         * @description Send a test email to where this advisor's reminders go. Records nothing. At most one every 30 seconds.
          */
         post: operations["send_test_email_api_reminders_test_post"];
         delete?: never;
@@ -534,6 +642,55 @@ export interface components {
              */
             reasons: components["schemas"]["AdviceReason"][];
         };
+        /**
+         * Advisor
+         * @description The signed-in advisor. With sign-in off (local development) it is the built-in "local" advisor.
+         */
+        Advisor: {
+            /** Id */
+            id: string;
+            /** Email */
+            email: string;
+            /** Name */
+            name: string;
+            /** Firm */
+            firm: string;
+            /** Irdai Licence */
+            irdai_licence?: string | null;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "admin" | "advisor";
+            /** Created At */
+            created_at?: string | null;
+            /** Last Login At */
+            last_login_at?: string | null;
+        };
+        /** AdvisorRow */
+        AdvisorRow: {
+            /** Id */
+            id: string;
+            /** Email */
+            email: string;
+            /** Name */
+            name: string;
+            /** Firm */
+            firm: string;
+            /** Irdai Licence */
+            irdai_licence?: string | null;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "admin" | "advisor";
+            /** Created At */
+            created_at?: string | null;
+            /** Last Login At */
+            last_login_at?: string | null;
+            /** Active */
+            active: boolean;
+        };
         /** ApprovalRow */
         ApprovalRow: {
             /** Case Id */
@@ -600,6 +757,10 @@ export interface components {
         CaseDetail: {
             /** Id */
             id: string;
+            /** @description Null for a case from before clients were added */
+            client?: components["schemas"]["ClientRef"] | null;
+            /** @description Null for a case from before consent was recorded */
+            consent?: components["schemas"]["ConsentRecord"] | null;
             /** Title */
             title: string;
             /** Created At */
@@ -651,6 +812,8 @@ export interface components {
         CaseSummary: {
             /** Id */
             id: string;
+            /** @description Null for a case from before clients were added */
+            client?: components["schemas"]["ClientRef"] | null;
             /** Title */
             title: string;
             /** Insurer */
@@ -696,6 +859,117 @@ export interface components {
             document?: string | null;
         } & {
             [key: string]: unknown;
+        };
+        /** ClientDetail */
+        ClientDetail: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Phone */
+            phone?: string | null;
+            /** Email */
+            email?: string | null;
+            /** Created At */
+            created_at: string;
+            /** Case Count */
+            case_count: number;
+            /**
+             * Mine
+             * @description Belongs to the signed-in advisor, who can make a case for them
+             */
+            mine: boolean;
+            /** Cases */
+            cases: components["schemas"]["CaseSummary"][];
+        };
+        /**
+         * ClientIn
+         * @description A client's details. Never sent to the AI model (backend/core/privacy.py hide_client).
+         */
+        ClientIn: {
+            /** Name */
+            name: string;
+            /** Phone */
+            phone?: string | null;
+            /** Email */
+            email?: string | null;
+        };
+        /** ClientRef */
+        ClientRef: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** ClientRow */
+        ClientRow: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Phone */
+            phone?: string | null;
+            /** Email */
+            email?: string | null;
+            /** Created At */
+            created_at: string;
+            /** Case Count */
+            case_count: number;
+            /**
+             * Mine
+             * @description Belongs to the signed-in advisor, who can make a case for them
+             */
+            mine: boolean;
+        };
+        /**
+         * ConsentIn
+         * @description The advisor ticked the sentence from GET /api/consent.
+         */
+        ConsentIn: {
+            /**
+             * Agreed
+             * @constant
+             */
+            agreed: true;
+            /**
+             * Version
+             * @description The version of the sentence that was shown
+             */
+            version: string;
+        };
+        /**
+         * ConsentRecord
+         * @description The client's consent as it was ticked for this case.
+         */
+        ConsentRecord: {
+            /** Advisor Id */
+            advisor_id: string;
+            /**
+             * Advisor Name
+             * @description Who ticked it
+             */
+            advisor_name: string;
+            /** At */
+            at: string;
+            /** Version */
+            version: string;
+            /**
+             * Sentence
+             * @description The exact words that were ticked
+             */
+            sentence: string;
+        };
+        /** ConsentSentence */
+        ConsentSentence: {
+            /** Version */
+            version: string;
+            /**
+             * Effective Date
+             * Format: date
+             */
+            effective_date: string;
+            /** Sentence */
+            sentence: string;
         };
         /** Created */
         Created: {
@@ -848,6 +1122,12 @@ export interface components {
         };
         /** DocumentsIn */
         DocumentsIn: {
+            /**
+             * Client Id
+             * @description Whose papers they are: their details are hidden from the model
+             */
+            client_id: string;
+            consent: components["schemas"]["ConsentIn"];
             /** Documents */
             documents: components["schemas"]["UploadedDocument"][];
         };
@@ -1217,6 +1497,8 @@ export interface components {
         };
         /** LoginIn */
         LoginIn: {
+            /** Email */
+            email: string;
             /** Password */
             password: string;
         };
@@ -1247,9 +1529,14 @@ export interface components {
         };
         /**
          * NewCase
-         * @description What the policyholder tells us. Dates are ISO (YYYY-MM-DD).
+         * @description What the policyholder tells us, for one client who has agreed to it. Dates are ISO (YYYY-MM-DD).
          * @example {
+         *       "client_id": "3f0c6c1e6f0d4a55a3f1c1b0f4f8a9d2",
          *       "complainant_argument": "The doctor admitted me because I could not keep fluids down.",
+         *       "consent": {
+         *         "agreed": true,
+         *         "version": "1"
+         *       },
          *       "facts": {
          *         "admission": "2025-01-03",
          *         "amount_claimed_inr": 48500,
@@ -1266,6 +1553,12 @@ export interface components {
          *     }
          */
         NewCase: {
+            /**
+             * Client Id
+             * @description One of the advisor's own clients (GET /api/clients)
+             */
+            client_id: string;
+            consent: components["schemas"]["ConsentIn"];
             /**
              * Title
              * @description Shown in the cases list; made from insurer and diagnosis if left out
@@ -1845,6 +2138,172 @@ export interface operations {
             };
         };
     };
+    me_api_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Advisor"];
+                };
+            };
+        };
+    };
+    list_advisors_api_advisors_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdvisorRow"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_clients_api_clients_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientRow"][];
+                };
+            };
+        };
+    };
+    create_client_api_clients_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientRow"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_client_api_clients__client_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_client_api_clients__client_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientRow"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_cases_api_cases_get: {
         parameters: {
             query?: never;
@@ -2232,7 +2691,10 @@ export interface operations {
     };
     read_api_documents_read_post: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The version of the consent sentence the advisor ticked (GET /api/consent) */
+                consent_version?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2253,6 +2715,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DocumentRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -2357,6 +2828,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Rules"];
+                };
+            };
+        };
+    };
+    consent_sentence_api_consent_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentSentence"];
                 };
             };
         };

@@ -24,6 +24,11 @@ OUT = ROOT / "frontend" / "src" / "demo" / "demo.json"
 PAPERS = ROOT / "data" / "synthetic_docs"
 TODAY = "2025-02-14"   # the sample's frozen "today": every deadline in the bundle is worked out on it
 SYNTHETIC_NAMES = {"Asha Verma"}   # the made-up patient in data/synthetic_docs
+# Made-up clients, one per case in the order they are made (Ravi Sample has two).
+CLIENTS = ["Asha Verma", "Ravi Sample", "Meera Sample", "Ravi Sample", "Farhan Sample"]
+# The made-up advisor whose app this is. Not an admin; no email (the bundle must have none, see PERSONAL).
+ADVISOR = {"name": "Nisha Sample", "firm": "Sample Insurance Advisors", "irdai_licence": "SAMPLE-0001",
+           "role": "advisor", "email": ""}
 SYNTHETIC_MARK = "SYNTHETIC TEST DOCUMENT"
 
 from fastapi.testclient import TestClient
@@ -32,11 +37,11 @@ from langgraph.checkpoint.memory import InMemorySaver
 # Importing backend loads .env; _fake_mode then overrides what matters.
 from backend import store
 from backend.agents import fake
-from backend.api import jobs
+from backend.api import auth, jobs
 from backend.core import llm
 from backend.graph import lifecycle
 
-MACHINE_SETTINGS = ("SMTP_", "REMINDER_", "MAIL_", "APP_", "SESSION_", "MASK_", "SIMULATED_", "ALLOW_", "AGENTS_",
+MACHINE_SETTINGS = ("SMTP_", "REMINDER_", "MAIL_", "APP_", "ADMIN_", "SESSION_", "MASK_", "SIMULATED_", "ALLOW_", "AGENTS_",
                     "POSTGRES_", "DATABASE_", "LANGFUSE_", "TRACING", "TRACE_", "MODEL_", "K_SERVICE")
 
 
@@ -54,9 +59,9 @@ def _fake_mode():
     os.environ.update({"AGENTS_FAKE": "1", "ALLOW_SIMULATED_TODAY": "1", "ALLOW_NO_PASSWORD": "1", "TRACING": "off",
                        "POSTGRES_URL": "", "LANGFUSE_PUBLIC_KEY": "", "LANGFUSE_SECRET_KEY": "", "SMTP_HOST": "",
                        "SIMULATED_TODAY": ""})
-    os.environ.pop("APP_PASSWORD", None)
     llm.completion = _no_model
     jobs.FAKE_STEP_SECONDS = 0
+    auth.LOCAL = {**auth.LOCAL, **ADVISOR}      # sign-in is off: every request is this advisor
     # One sample shows the system concluding "this rejection looks valid" (CLAUDE.md rule 6): the fake answer
     # is "accept" for a rejection that says the stay was for evaluation only.
     canned = fake.canned_assessment
@@ -120,14 +125,22 @@ def _ok(r, what: str):
     return r.json()
 
 
-def _from_papers(client: TestClient) -> dict:
+def _client(client: TestClient, name: str) -> dict:
+    """The part of a new case that says whose it is, and that they agreed."""
+    known = {c["name"]: c["id"] for c in _ok(client.get("/api/clients"), "clients")}
+    client_id = known.get(name) or _ok(client.post("/api/clients", json={"name": name}), "add client")["id"]
+    return {"client_id": client_id,
+            "consent": {"agreed": True, "version": _ok(client.get("/api/consent"), "consent")["version"]}}
+
+
+def _from_papers(client: TestClient, whose: dict) -> dict:
     """The main sample, made the way the New case page makes it: read the papers, accept the facts found."""
     documents = []
     for name, kind in PAPER_FILES:
-        read = _ok(client.post("/api/documents/read", content=(PAPERS / name).read_bytes(),
+        read = _ok(client.post(f"/api/documents/read?consent_version={whose['consent']['version']}", content=(PAPERS / name).read_bytes(),
                                headers={"Content-Type": "application/pdf"}), f"read {name}")
         documents.append({"name": name, "kind": kind, "pages": read["pages"]})
-    found = _ok(client.post("/api/documents/facts", json={"documents": documents}), "find facts")["facts"]
+    found = _ok(client.post("/api/documents/facts", json={**whose, "documents": documents}), "find facts")["facts"]
     facts, top, sources = {}, {}, {}
     for f in found:   # one proposal per field, as a user would accept it (the final diagnosis, not the provisional)
         field = f["field"]
@@ -148,7 +161,7 @@ def _from_papers(client: TestClient) -> dict:
     for field, value in RETYPED.items():
         (facts if field in FACT_FIELDS else top)[field] = value
         sources.pop(field, None)
-    return {**top, "patient_name": "Asha Verma", "facts": facts, "documents": documents, "fact_sources": sources,
+    return {**whose, **top, "patient_name": "Asha Verma", "facts": facts, "documents": documents, "fact_sources": sources,
             "insurer_argument": "The patient's vitals were stable; oral medication would have been sufficient.",
             "complainant_argument": "I could not keep any fluids down, and the doctor in the emergency department "
                                     "advised admission for drips and monitoring."}
@@ -200,7 +213,9 @@ def _freeze(value, case: int | None):
     elif isinstance(value, dict):
         n = _case_number("/" + value["id"]) if str(value.get("id", "")).startswith("CF-") else case
         for key, v in value.items():
-            if key in ("at", "created_at") and isinstance(v, str) and "T" in v and n is not None:
+            if key == "created_at" and "case_count" in value:                # a client
+                value[key] = f"{TODAY}T08:00:00+00:00"
+            elif key in ("at", "created_at") and isinstance(v, str) and "T" in v and n is not None:
                 value[key] = f"{TODAY}T{8 + n:02d}:{int(value.get('seq', 0)) if key == 'at' else 0:02d}:00+00:00"
             else:
                 _freeze(v, n)
@@ -220,10 +235,17 @@ def check_synthetic(bundle: dict) -> list[str]:
     text = json.dumps(bundle, ensure_ascii=False)
     for what, pattern in PERSONAL.items():
         problems += [f"{what} in the bundle: {m.group(0)!r}" for m in pattern.finditer(text)]
+    if {k: bundle["routes"]["/api/me"][k] for k in ADVISOR} != ADVISOR:
+        problems.append("the signed-in advisor is not the made-up one")
+    for client in bundle["routes"]["/api/clients"]:
+        if client["name"] not in CLIENTS or client["phone"] or client["email"]:
+            problems.append(f"client {client['name']!r} is not one of the made-up ones")
     for path, body in bundle["routes"].items():
         if not re.fullmatch(r"/api/cases/CF-\d{4}", path):
             continue
-        name = body.get("patient_name")
+        if (body["consent"] or {}).get("advisor_name") != ADVISOR["name"]:
+            problems.append(f"{path}: the consent was not ticked by the made-up advisor")
+        name = body["case_input"].get("patient_name")
         if name and name not in SYNTHETIC_NAMES:
             problems.append(f"{path}: patient name {name!r} is not one of the synthetic ones")
         for doc in body.get("documents") or []:
@@ -242,13 +264,15 @@ def build() -> dict:
         lifecycle.use(lifecycle.build(**agents, checkpointer=InMemorySaver()))
         from backend.api.main import app
         with TestClient(app, headers={"X-Simulated-Today": TODAY}) as client:
-            main = _create(client, _from_papers(client))
-            for body, events, approve in OTHERS:
-                _record(client, _create(client, body), events, approve)
+            main = _create(client, _from_papers(client, _client(client, CLIENTS[0])))
+            for name, (body, events, approve) in zip(CLIENTS[1:], OTHERS, strict=True):
+                _record(client, _create(client, {**body, **_client(client, name)}), events, approve)
 
             get = lambda path: _ok(client.get(path), path)
-            routes = {p: get(p) for p in ("/api/health", "/api/rules", "/api/cases", "/api/approvals",
-                                          "/api/deadlines", "/api/reminders")}
+            routes = {p: get(p) for p in ("/api/health", "/api/me", "/api/rules", "/api/cases", "/api/approvals",
+                                          "/api/deadlines", "/api/reminders", "/api/clients", "/api/consent")}
+            for row in routes["/api/clients"]:
+                routes[f"/api/clients/{row['id']}"] = get(f"/api/clients/{row['id']}")
             for row in routes["/api/cases"]:
                 url = f"/api/cases/{row['id']}"
                 routes[url] = get(url)
@@ -258,6 +282,11 @@ def build() -> dict:
             for chunk_id in sorted(_chunk_ids(routes)):
                 routes[f"/api/sources/{chunk_id}"] = get(f"/api/sources/{chunk_id}")
         lifecycle.use(None)
+    # Client ids are random: numbered instead, in the order they are listed.
+    text = json.dumps(routes)
+    for n, row in enumerate(list(routes["/api/clients"]), 1):
+        text = text.replace(row["id"], f"sample-{n}")
+    routes = json.loads(text)
     for path, body in routes.items():
         _freeze(body, _case_number(path))
     # The sample shows its own setup, not this machine's: fake agents, no models, no storage.

@@ -1,6 +1,7 @@
 # One container: the built web app and the API that serves it. Deploy steps: docs/DEPLOY.md.
 #   docker build -t claim-fighter .
-#   docker run --rm -p 8080:8080 -e AGENTS_FAKE=1 -e APP_PASSWORD=... -e SESSION_SECRET=... claim-fighter
+#   docker run --rm -p 8080:8080 -e AGENTS_FAKE=1 -e ADMIN_EMAIL=... -e ADMIN_PASSWORD=... \
+#     -e SESSION_SECRET=... claim-fighter
 
 # Stage 1: build the web app (frontend/dist)
 FROM node:24-slim AS web

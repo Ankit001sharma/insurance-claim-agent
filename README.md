@@ -20,6 +20,8 @@ needs a sign-in, and both run only on bundled synthetic data: they never call th
   (Ombudsman Rules 2017, IRDAI circulars) and the rule's effective date.
 - **Sees the case through.** It drafts the complaint to the insurer, then to the Ombudsman, reads the insurer's
   reply, and keeps every deadline. You approve every letter and send it yourself.
+- **Made for insurance advisors.** Each advisor signs in and sees only their own clients and cases. Every case
+  belongs to a client and keeps a record of the client's consent.
 - **Start from your papers.** Upload the rejection letter, discharge summary and bill; the facts found are
   proposed with their quotes, and you accept each one.
 
@@ -98,11 +100,22 @@ python -m scripts.replay data/scenarios
 $env:AGENTS_FAKE = "1"; $env:ALLOW_SIMULATED_TODAY = "1"     # fake agents: no model calls
 uvicorn backend.api.main:app --reload --port 8000
 ```
-The API refuses to start without a password unless `ALLOW_NO_PASSWORD=1` is in `.env` (local only).
-With `APP_PASSWORD` and `SESSION_SECRET` set, every `/api` route except `/api/health` and `/api/login`
-needs a sign-in (the web app shows a sign-in page). After `npm run build` in `frontend/`, the API also
+With `ALLOW_NO_PASSWORD=1` in `.env` (local only) there is no sign-in and every case belongs to a built-in
+"local" advisor. Set it to `0` to use accounts: every `/api` route except `/api/health` and `/api/login` then
+needs an advisor's email and password (the web app shows a sign-in page). Put `ADMIN_EMAIL`, `ADMIN_PASSWORD`
+and `SESSION_SECRET` in `.env` first: the app makes the first admin from them, gives that admin the cases that
+are already there, and refuses to start without them. There is no sign-up; add the other advisors yourself:
+```
+python -m scripts.advisors add asha@example.com --name "Asha Rao" --firm "Rao Insurance"   # asks for a password
+python -m scripts.advisors list                     # also: disable EMAIL, reset-password EMAIL
+```
+An advisor sees only their own clients, cases, deadlines, drafts and reminders; an admin sees everyone's, and
+the list of accounts in Settings. Sign out is at the foot of the sidebar.
+Every case belongs to one client and keeps a consent record: who ticked the sentence, when, and its exact words
+(`backend/core/consent.py`). Without it the API refuses papers and cases. After `npm run build` in `frontend/`, the API also
 serves the web app itself at http://localhost:8000.
-Open http://localhost:8000/docs, `POST /api/cases` with the example body, then watch
+Open http://localhost:8000/docs, `POST /api/clients` to add a client, `POST /api/cases` with the example body and
+that client's id, then watch
 `GET /api/cases/CF-0001/stream` (each agent step as it happens, then `done`) and `GET /api/cases`.
 Without `AGENTS_FAKE` the real team runs (13-17 model calls per case). Live cases are stored in
 `data/app/` (gitignored), or in Postgres when `POSTGRES_URL` is set in `.env` (see `backend/core/db.py`).

@@ -25,6 +25,10 @@
   "/api/cases": [
    {
     "approvals_pending": 0,
+    "client": {
+     "id": "sample-2",
+     "name": "Farhan Sample"
+    },
     "created_at": "2025-02-14T13:00:00+00:00",
     "decision": "contest",
     "id": "CF-0005",
@@ -37,6 +41,10 @@
    },
    {
     "approvals_pending": 0,
+    "client": {
+     "id": "sample-4",
+     "name": "Ravi Sample"
+    },
     "created_at": "2025-02-14T12:00:00+00:00",
     "decision": "contest",
     "id": "CF-0004",
@@ -57,6 +65,10 @@
    },
    {
     "approvals_pending": 0,
+    "client": {
+     "id": "sample-3",
+     "name": "Meera Sample"
+    },
     "created_at": "2025-02-14T11:00:00+00:00",
     "decision": "accept",
     "id": "CF-0003",
@@ -69,6 +81,10 @@
    },
    {
     "approvals_pending": 1,
+    "client": {
+     "id": "sample-4",
+     "name": "Ravi Sample"
+    },
     "created_at": "2025-02-14T10:00:00+00:00",
     "decision": "contest",
     "id": "CF-0002",
@@ -89,6 +105,10 @@
    },
    {
     "approvals_pending": 1,
+    "client": {
+     "id": "sample-1",
+     "name": "Asha Verma"
+    },
     "created_at": "2025-02-14T09:00:00+00:00",
     "decision": "contest",
     "id": "CF-0001",
@@ -297,6 +317,17 @@
     "rejection_reason_as_written": "Hospitalisation was not required. The treatment could have been given on an outpatient (OPD) basis."
    },
    "case_text": "Insurer: Nirbhay General Insurance Co. Ltd.\nRejection reason given by insurer: Hospitalisation was not required. The treatment could have been given on an outpatient (OPD) basis.\nFacts:\n- Admission: 2025-01-03\n- Discharge: 2025-01-05\n- Hours in hospital: 37.5\n- Diagnosis: Acute gastroenteritis with moderate dehydration\n- Treatment given: IV Ringer Lactate 3 litres over 24 hours, IV Ceftriaxone 1 g twice daily, IV Ondansetron 4 mg\n- Doctor advised admission: yes\n- Amount claimed (Rs): 48500.0\n- Length of stay (calculated by the system): 37.5 hours in hospital (recorded)\nInsurer's argument: The patient's vitals were stable; oral medication would have been sufficient.\nPolicyholder's argument: I could not keep any fluids down, and the doctor in the emergency department advised admission for drips and monitoring.",
+   "client": {
+    "id": "sample-1",
+    "name": "Asha Verma"
+   },
+   "consent": {
+    "advisor_id": "local",
+    "advisor_name": "Nisha Sample",
+    "at": "2025-02-14T09:00:00+00:00",
+    "sentence": "My client has agreed to share these papers with Claim Fighter for this complaint.",
+    "version": "1"
+   },
    "created_at": "2025-02-14T09:00:00+00:00",
    "documents": [
     {
@@ -922,6 +953,17 @@
     "rejection_reason_as_written": "Hospitalisation not required; could have been managed on OPD basis"
    },
    "case_text": "Insurer: Sahyadri Health Insurance\nRejection reason given by insurer: Hospitalisation not required; could have been managed on OPD basis\nFacts:\n- Admission: 2024-12-02\n- Discharge: 2024-12-05\n- Diagnosis: Dengue fever with low platelet count\n- Treatment given: IV fluids, platelet count every 6 hours, IV paracetamol\n- Doctor advised admission: yes\n- Amount claimed (Rs): 62400.0\n- Length of stay (calculated by the system): 3 calendar days apart; at least 24 hours in hospital (times not recorded)\nInsurer's argument: Platelets were above the level that needs admission.\nPolicyholder's argument: My platelets were falling every day and the doctor wanted them checked every six hours.",
+   "client": {
+    "id": "sample-4",
+    "name": "Ravi Sample"
+   },
+   "consent": {
+    "advisor_id": "local",
+    "advisor_name": "Nisha Sample",
+    "at": "2025-02-14T10:00:00+00:00",
+    "sentence": "My client has agreed to share these papers with Claim Fighter for this complaint.",
+    "version": "1"
+   },
    "created_at": "2025-02-14T10:00:00+00:00",
    "documents": [],
    "fact_sources": {},
@@ -1685,6 +1727,17 @@
     "rejection_reason_as_written": "Admission was for evaluation only; no active treatment was given"
    },
    "case_text": "Insurer: Kaveri Health Insurance\nRejection reason given by insurer: Admission was for evaluation only; no active treatment was given\nFacts:\n- Admission: 2025-01-28\n- Discharge: 2025-01-29\n- Diagnosis: Chest pain, cause not found\n- Treatment given: ECG, blood tests, observation overnight\n- Doctor advised admission: yes\n- Amount claimed (Rs): 21800.0\n- Length of stay (calculated by the system): discharged the next day and times not recorded: whether the stay reached 24 hours CANNOT be confirmed\nInsurer's argument: Only tests were done; no treatment needed a hospital bed.\nPolicyholder's argument: The pain was severe and I was kept overnight to be safe.",
+   "client": {
+    "id": "sample-3",
+    "name": "Meera Sample"
+   },
+   "consent": {
+    "advisor_id": "local",
+    "advisor_name": "Nisha Sample",
+    "at": "2025-02-14T11:00:00+00:00",
+    "sentence": "My client has agreed to share these papers with Claim Fighter for this complaint.",
+    "version": "1"
+   },
    "created_at": "2025-02-14T11:00:00+00:00",
    "documents": [],
    "fact_sources": {},
@@ -2057,6 +2110,17 @@
     "rejection_reason_as_written": "Hospitalisation not justified; oral antibiotics would have sufficed"
    },
    "case_text": "Insurer: Ganga Mutual Health Insurance\nRejection reason given by insurer: Hospitalisation not justified; oral antibiotics would have sufficed\nFacts:\n- Admission: 2024-09-22\n- Discharge: 2024-09-26\n- Diagnosis: Acute pyelonephritis\n- Treatment given: IV ceftriaxone, IV fluids, urine culture\n- Doctor advised admission: yes\n- Amount claimed (Rs): 88200.0\n- Length of stay (calculated by the system): 4 calendar days apart; at least 24 hours in hospital (times not recorded)\nInsurer's argument: Oral antibiotics would have been enough.\nPolicyholder's argument: I had high fever and vomiting and could not keep tablets down.",
+   "client": {
+    "id": "sample-4",
+    "name": "Ravi Sample"
+   },
+   "consent": {
+    "advisor_id": "local",
+    "advisor_name": "Nisha Sample",
+    "at": "2025-02-14T12:00:00+00:00",
+    "sentence": "My client has agreed to share these papers with Claim Fighter for this complaint.",
+    "version": "1"
+   },
    "created_at": "2025-02-14T12:00:00+00:00",
    "documents": [],
    "fact_sources": {},
@@ -2902,6 +2966,17 @@
     "rejection_reason_as_written": "Treatment could have been taken as OPD"
    },
    "case_text": "Insurer: Narmada General Insurance\nRejection reason given by insurer: Treatment could have been taken as OPD\nFacts:\n- Admission: 2024-07-30\n- Discharge: 2024-08-01\n- Diagnosis: Viral fever with dehydration\n- Treatment given: IV fluids, IV antiemetics\n- Doctor advised admission: yes\n- Amount claimed (Rs): 34500.0\n- Length of stay (calculated by the system): 2 calendar days apart; at least 24 hours in hospital (times not recorded)\nInsurer's argument: The patient could have been treated at home.\nPolicyholder's argument: I fainted twice at home and the doctor said I needed fluids through a drip.",
+   "client": {
+    "id": "sample-2",
+    "name": "Farhan Sample"
+   },
+   "consent": {
+    "advisor_id": "local",
+    "advisor_name": "Nisha Sample",
+    "at": "2025-02-14T13:00:00+00:00",
+    "sentence": "My client has agreed to share these papers with Claim Fighter for this complaint.",
+    "version": "1"
+   },
    "created_at": "2025-02-14T13:00:00+00:00",
    "documents": [],
    "fact_sources": {},
@@ -3439,6 +3514,189 @@
     "seq": 9
    }
   ],
+  "/api/clients": [
+   {
+    "case_count": 1,
+    "created_at": "2025-02-14T08:00:00+00:00",
+    "email": null,
+    "id": "sample-1",
+    "mine": true,
+    "name": "Asha Verma",
+    "phone": null
+   },
+   {
+    "case_count": 1,
+    "created_at": "2025-02-14T08:00:00+00:00",
+    "email": null,
+    "id": "sample-2",
+    "mine": true,
+    "name": "Farhan Sample",
+    "phone": null
+   },
+   {
+    "case_count": 1,
+    "created_at": "2025-02-14T08:00:00+00:00",
+    "email": null,
+    "id": "sample-3",
+    "mine": true,
+    "name": "Meera Sample",
+    "phone": null
+   },
+   {
+    "case_count": 2,
+    "created_at": "2025-02-14T08:00:00+00:00",
+    "email": null,
+    "id": "sample-4",
+    "mine": true,
+    "name": "Ravi Sample",
+    "phone": null
+   }
+  ],
+  "/api/clients/sample-1": {
+   "case_count": 1,
+   "cases": [
+    {
+     "approvals_pending": 1,
+     "client": {
+      "id": "sample-1",
+      "name": "Asha Verma"
+     },
+     "created_at": "2025-02-14T09:00:00+00:00",
+     "decision": "contest",
+     "id": "CF-0001",
+     "insurer": "Nirbhay General Insurance Co. Ltd.",
+     "job_status": "done",
+     "next_deadline": null,
+     "rejection_reason": "Hospitalisation was not required. The treatment could have been given on an outpatient (OPD) basis.",
+     "stage": "rejected",
+     "title": "Nirbhay General Insurance Co. Ltd.: Acute gastroenteritis with moderate dehydration"
+    }
+   ],
+   "created_at": "2025-02-14T08:00:00+00:00",
+   "email": null,
+   "id": "sample-1",
+   "mine": true,
+   "name": "Asha Verma",
+   "phone": null
+  },
+  "/api/clients/sample-2": {
+   "case_count": 1,
+   "cases": [
+    {
+     "approvals_pending": 0,
+     "client": {
+      "id": "sample-2",
+      "name": "Farhan Sample"
+     },
+     "created_at": "2025-02-14T13:00:00+00:00",
+     "decision": "contest",
+     "id": "CF-0005",
+     "insurer": "Narmada General Insurance",
+     "job_status": "done",
+     "next_deadline": null,
+     "rejection_reason": "Treatment could have been taken as OPD",
+     "stage": "closed_paid",
+     "title": "Narmada General Insurance: Viral fever with dehydration"
+    }
+   ],
+   "created_at": "2025-02-14T08:00:00+00:00",
+   "email": null,
+   "id": "sample-2",
+   "mine": true,
+   "name": "Farhan Sample",
+   "phone": null
+  },
+  "/api/clients/sample-3": {
+   "case_count": 1,
+   "cases": [
+    {
+     "approvals_pending": 0,
+     "client": {
+      "id": "sample-3",
+      "name": "Meera Sample"
+     },
+     "created_at": "2025-02-14T11:00:00+00:00",
+     "decision": "accept",
+     "id": "CF-0003",
+     "insurer": "Kaveri Health Insurance",
+     "job_status": "done",
+     "next_deadline": null,
+     "rejection_reason": "Admission was for evaluation only; no active treatment was given",
+     "stage": "rejected",
+     "title": "Kaveri Health Insurance: Chest pain, cause not found"
+    }
+   ],
+   "created_at": "2025-02-14T08:00:00+00:00",
+   "email": null,
+   "id": "sample-3",
+   "mine": true,
+   "name": "Meera Sample",
+   "phone": null
+  },
+  "/api/clients/sample-4": {
+   "case_count": 2,
+   "cases": [
+    {
+     "approvals_pending": 0,
+     "client": {
+      "id": "sample-4",
+      "name": "Ravi Sample"
+     },
+     "created_at": "2025-02-14T12:00:00+00:00",
+     "decision": "contest",
+     "id": "CF-0004",
+     "insurer": "Ganga Mutual Health Insurance",
+     "job_status": "done",
+     "next_deadline": {
+      "days_late": null,
+      "days_left": 6,
+      "due": "2025-02-20",
+      "id": "ombudsman_award",
+      "status": "open",
+      "what": "Ombudsman passes the award",
+      "who": "ombudsman"
+     },
+     "rejection_reason": "Hospitalisation not justified; oral antibiotics would have sufficed",
+     "stage": "at_ombudsman",
+     "title": "Ganga Mutual Health Insurance: Acute pyelonephritis"
+    },
+    {
+     "approvals_pending": 1,
+     "client": {
+      "id": "sample-4",
+      "name": "Ravi Sample"
+     },
+     "created_at": "2025-02-14T10:00:00+00:00",
+     "decision": "contest",
+     "id": "CF-0002",
+     "insurer": "Sahyadri Health Insurance",
+     "job_status": "done",
+     "next_deadline": {
+      "days_late": 42,
+      "days_left": null,
+      "due": "2025-01-03",
+      "id": "insurer_reply",
+      "status": "overdue",
+      "what": "Insurer resolves the complaint",
+      "who": "insurer"
+     },
+     "rejection_reason": "Hospitalisation not required; could have been managed on OPD basis",
+     "stage": "complaint_with_insurer",
+     "title": "Sahyadri Health Insurance: Dengue fever with low platelet count"
+    }
+   ],
+   "created_at": "2025-02-14T08:00:00+00:00",
+   "email": null,
+   "id": "sample-4",
+   "mine": true,
+   "name": "Ravi Sample",
+   "phone": null
+  },
+  "/api/consent": {
+   "effective_date": "2026-12-31",
+   "sentence": "My client has agreed to share these papers with Claim Fighter for this complaint.",
+   "version": "1"
+  },
   "/api/deadlines": [
    {
     "case_id": "CF-0002",
@@ -3487,6 +3745,16 @@
    "signed_in": true,
    "simulated_today_allowed": false,
    "today": "2025-02-14"
+  },
+  "/api/me": {
+   "created_at": null,
+   "email": "",
+   "firm": "Sample Insurance Advisors",
+   "id": "local",
+   "irdai_licence": "SAMPLE-0001",
+   "last_login_at": null,
+   "name": "Nisha Sample",
+   "role": "advisor"
   },
   "/api/reminders": {
    "app_url": "",

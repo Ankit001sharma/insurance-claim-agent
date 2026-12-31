@@ -40,7 +40,7 @@ export function CaseTable({ cases }: { cases: CaseSummary[] }) {
                     <InsurerAvatar name={c.insurer} />
                     <Link to={`/cases/${c.id}`} className="group/link min-w-0 rounded">
                       <span className="block font-semibold text-ink group-hover/link:text-accent-strong group-hover/link:underline">{c.insurer}</span>
-                      <span className="block text-xs text-muted">{c.id}</span>
+                      <span className="block text-xs text-muted">{c.id}{c.client && ` · ${c.client.name}`}</span>
                     </Link>
                   </div>
                 </td>

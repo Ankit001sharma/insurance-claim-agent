@@ -920,6 +920,110 @@ Done when: tsc, oxlint and build clean; `npm run screenshots` remakes the welcom
   /demo data and backend unchanged.
 - Not changed: the sign-in page's own headline and the README (neither mentions advisors yet).
 
+## 31 Dec - Advisor accounts, session 1 of 4: accounts and sign-in
+The plan (4 sessions): 1 accounts and sign-in; 2 case ownership; 3 clients and consent; 4 frontend sign-in and
+account pages. (Session 2, below, keeps advisors' cases apart.)
+- One shared password is gone (its setting too). Each advisor has an account: store table `advisors` (id, email,
+  name, firm, irdai_licence, password hash, role admin/advisor, active, session_version, created_at, last_login_at).
+- backend/core/passwords.py: hashlib.scrypt, a random salt per password, cost stored in the hash (32 MB, about
+  0.3 s; two at a time, so sign-ins cannot fill the server's memory). 12 to 200 characters.
+- backend/api/auth.py: the cookie is advisor id + expiry + HMAC; the session version is part of what is signed, so
+  disabling an advisor or resetting a password signs them out at the next request. Every request reads the account.
+- POST /api/login takes email + password. Unknown email, disabled account and wrong password: same message, same
+  hash work, counted the same way. GET /api/me returns the signed-in advisor, never the hash.
+- Lockout: 5 per client address, 5 per email (both 15 minutes), 50 an hour overall. Two gaps closed: attempts sent
+  at the same moment are counted before the password is checked (the slow hash would have let them all through),
+  and signing in to your own account no longer clears your wrong guesses at other emails. Known cost: someone who
+  knows an email can keep that account locked.
+- First admin: made at start from ADMIN_EMAIL + ADMIN_PASSWORD when there is no active admin; it gets the cases
+  without an owner and those made with sign-in off. Without an admin the app refuses to start (always on Cloud
+  Run, where ALLOW_NO_PASSWORD is now ignored). ALLOW_NO_PASSWORD=1 locally: the built-in "local" advisor.
+- `cases.owner_advisor_id` exists and new cases fill it in (older databases get the column at start). Nothing
+  filters by it yet: session 2.
+- scripts/advisors.py: add, list, disable, reset-password. Asks for passwords; prints which database it changes.
+  There is no "enable" command: a disabled account stays disabled.
+- Moved forward from session 4: the sign-in page has an email box, or nobody could sign in.
+- Tests: tests/test_advisors.py is new (SQLite and Postgres); tests/test_auth.py signs in with an account.
+  424 passed, 39 skipped (Postgres, which GitHub runs, and live API tests); before: 393 and 14. The sign-in page was
+  checked in Edge at 1280 and 390 px.
+- Owner, on Cloud Run: new secrets `admin-email` and `admin-password` (docs/DEPLOY.md step 3), and Postgres (step 7)
+  before a second advisor gets an account; making accounts on the live database is step 9. On this computer
+  nothing changes while `.env` has ALLOW_NO_PASSWORD=1.
+- Next: session 2, case ownership in backend/store.py, starting with tests that fail.
+
+## 31 Dec - Advisor accounts, session 2 of 4: case ownership
+An advisor sees and changes only their own cases; an admin sees every case. Another advisor's case answers
+exactly like a case that does not exist (404, same words).
+- tests/test_isolation_advisors.py came first: it calls every route in the app as Ravi against Asha's case.
+  Before the change all 10 case routes let him in. A new route is covered by itself, or fails the test until
+  somebody says why it is safe (tried with two careless routes: both caught).
+- backend/store.py: every function about cases takes the advisor who asks as its first argument, and the SQL
+  leaves out other advisors' cases. The account is read again in that SQL, so a disabled advisor sees nothing.
+  No advisor (None) is an error, never "everyone". store.SYSTEM (every case) is for the background worker and
+  the daily reminder run only; a test checks that no route uses it.
+- Events, deadlines, drafts and approvals are kept by the lifecycle, which knows cases by number only. New
+  backend/api/owned_lifecycle.py checks the advisor before each call; a test fails if a route goes round it.
+- A live progress stream stops when its advisor is disabled. An assessment already queued still finishes.
+- GET /api/advisors: the list of accounts, admins only (403 for others).
+- Reminders: one email per advisor, to their account's address, about their own cases. REMINDER_TO is only the
+  fallback, for cases with no active advisor. A refused address does not stop the others; a wrong mail password
+  stops the run after one try. Settings shows an advisor their own address and cases, never REMINDER_TO's.
+- Known and accepted: case numbers count up across all advisors, so an advisor can tell roughly how many cases
+  the app holds (nothing about them).
+- 451 passed, 56 skipped (the Postgres half, which GitHub runs, and live API tests); session 1 had 424 passed.
+- Next: session 3, clients and consent.
+
+## 31 Dec - Advisor accounts, session 3 of 4: clients and consent
+Every new case belongs to one client and keeps the client's consent. The API refuses a case without either.
+- Clients: store table `clients` (random id, owner_advisor_id, name, phone, email, created_at). GET/POST
+  /api/clients, GET/PUT /api/clients/{id}. Same rules as cases: another advisor's client answers like one that does
+  not exist (404), an admin sees all. A case can only be made for your OWN client, for an admin too, so a case and
+  its client never have two owners. Clients made with sign-in off go to the first admin, like their cases.
+- Consent: the sentence is in backend/core/consent.py, with a version and an effective date. The case keeps who
+  ticked it, the real time (not a simulated date), the version and the exact words. To change the wording, add a
+  version; never edit an old one. A page still showing old words is refused. Reading a paper and finding facts
+  (/api/documents/read and /facts) need the tick too, not only making the case.
+- Privacy: privacy.hide_client hides the client's name (through known_names), phone and email in every model call:
+  finding facts, the assessment, letters, advice, reply reading. The phone is found however it is spaced, with or
+  without +91. Details are read at each call, so an edited name is hidden from then on. They are never part of the
+  case the agents read. Switching the hiding off in any of the three places makes a test fail.
+- Web app: the new-case form starts with the client (choose or add) and the tick; papers are locked until both are
+  done, and changing the client clears the tick. Cases can be filtered by client; the case page shows the client,
+  and its Case facts tab the consent. New Clients page, and a page per client (cases, edit details).
+- Cases from before today have no client and no consent, and say so. They still work. Nothing was made up for them.
+- /demo has made-up clients (no phone or email) and still makes 0 /api calls. Its consent says "Local user" until
+  session 4 adds a made-up advisor. The README and /welcome screenshots are also remade in session 4.
+- Limit: a name written in another script (Hindi, say) is not hidden unless it was typed that way.
+- 510 passed, 82 skipped (the Postgres half, which GitHub runs, and live API tests); session 2 had 451 passed.
+  Checked in Edge at 1280 and 390 px, from adding the first client to filtering the cases.
+- Owner: nothing new to set up. The new table and columns are made at the next start.
+- Next: session 4, account pages, the two-advisor browser check, demo advisor, screenshots.
+
+## 31 Dec - Advisor accounts, session 4 of 4: sign-in and account pages
+Done: two advisors can use one deployment without seeing each other's clients, cases, papers, drafts, deadlines or
+reminders (tests/test_isolation_advisors.py checks every route); every new case has a client and a consent record;
+there is no shared password.
+- Sidebar (and the phone menu): the advisor's name and firm, and Sign out, which moved here from Settings. An
+  account with no firm shows its email.
+- Settings: "Your account" (name, firm, licence, email) and, for admins only, the list of advisors (role, disabled,
+  last sign-in). Read-only: accounts are changed with scripts/advisors.py.
+- Signing out: found in the browser check, the next person to sign in was sent to the last advisor's page. They now
+  start at their own cases, and the Back button shows the sign-in page.
+- /demo: a made-up advisor (Nisha Sample, Sample Insurance Advisors) who also ticked the consents. The script's
+  check that the sample patient is a made-up one never ran (it looked in the wrong place); now it does.
+- Browser check in Edge at 1280 and 390 px, 74 checks: Asha makes a case; Ravi cannot see it in any list and gets a
+  not-found page at its address, its client's and its draft's; the admin sees both. No sideways scroll. /welcome and
+  /demo make 0 /api calls.
+- Screenshots remade (README and /welcome). 510 passed, 82 skipped; no backend change in this session.
+- Owner, to go live with accounts (docs/DEPLOY.md):
+  1. New Cloud Run secrets `admin-email` and `admin-password` (step 3). If the app was deployed before 31 Dec, the
+     command that swaps them for the old `app-password` is at the end of step 9.
+  2. Postgres (step 7) before a second advisor gets an account, or accounts are lost at a restart.
+  3. Add each advisor with scripts/advisors.py (step 9), then do the two-account check there.
+  4. Before real clients' papers: a paid model key (launch blocker D1). Until then, test papers only.
+- Not built, on purpose: payments, self sign-up, letterhead. Also missing: a command to enable a disabled account or
+  change an advisor's name or firm, and a way for advisors to change their own password.
+
 ## Log
 - 14 Dec: first full run 79.2%. Fixes: required document citations, self-correction loop, stay hours by code.
 - 11 Dec: repo created (github.com/Ankit001sharma/insurance-claim-agent). Source files renamed. Day 6 done.

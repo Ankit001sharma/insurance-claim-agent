@@ -67,6 +67,13 @@ def pytest_sessionfinish(session, exitstatus):
 
 
 @pytest.fixture(autouse=True)
+def never_the_owners_admin(monkeypatch):
+    """No admin account from the ADMIN_* settings in .env. Tests that need accounts make their own."""
+    monkeypatch.delenv("ADMIN_EMAIL", raising=False)
+    monkeypatch.delenv("ADMIN_PASSWORD", raising=False)
+
+
+@pytest.fixture(autouse=True)
 def never_the_real_database(monkeypatch):
     """Tests must not touch the cases in a POSTGRES_URL from .env. test_storage.py sets its own."""
     monkeypatch.delenv("POSTGRES_URL", raising=False)

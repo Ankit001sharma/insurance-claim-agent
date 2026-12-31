@@ -5,6 +5,7 @@ import pytest
 pytest.importorskip("fastapi")
 pytest.importorskip("langgraph")
 
+from tests.clients import for_client
 from tests.test_api import CASE, _create, make_client
 
 
@@ -56,18 +57,18 @@ def test_a_refused_event_is_still_explained_not_an_error(client):
                                          ("insurer", 201), ("title", 201),
                                          ("rejection_reason_as_written", 2_001)])
 def test_over_long_case_fields_are_refused(client, field, size):
-    r = client.post("/api/cases", json={**CASE, field: "a" * size})
+    r = client.post("/api/cases", json={**for_client(client, CASE), field: "a" * size})
     assert r.status_code == 422, r.text
 
 
 @pytest.mark.parametrize("field", ["diagnosis", "treatment_given"])
 def test_over_long_facts_are_refused(client, field):
-    r = client.post("/api/cases", json={**CASE, "facts": {**CASE["facts"], field: "a" * 2_001}})
+    r = client.post("/api/cases", json={**for_client(client, CASE), "facts": {**CASE["facts"], field: "a" * 2_001}})
     assert r.status_code == 422, r.text
 
 
 def test_fields_at_their_limit_are_accepted(client):
-    r = client.post("/api/cases", json={**CASE, "complainant_argument": "a" * 10_000, "insurer": "b" * 200})
+    r = client.post("/api/cases", json={**for_client(client, CASE), "complainant_argument": "a" * 10_000, "insurer": "b" * 200})
     assert r.status_code == 201, r.text
 
 

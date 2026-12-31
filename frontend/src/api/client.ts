@@ -44,9 +44,23 @@ export function serveOffline(handler: OfflineApi) {
   offline = handler
 }
 
+let signedOut = false
+
+/** After signing out: a fresh sign-in page, so nothing of this advisor's stays in memory. The next person to sign
+ *  in may be someone else, so they are not sent back to this page. */
+export function leaveAfterSignOut() {
+  signedOut = true
+  window.location.assign('/login')
+}
+
+// The browser's Back button can bring the old page back as it was, with its data: load it again instead.
+window.addEventListener('pageshow', (e) => {
+  if (e.persisted && signedOut) window.location.reload()
+})
+
 /** The API answers 401 when a password is set and this browser is not signed in. */
 export function goToSignIn() {
-  if (offline || window.location.pathname === '/login') return
+  if (offline || signedOut || window.location.pathname === '/login') return
   const next = window.location.pathname + window.location.search + window.location.hash
   window.location.assign(`/login?next=${encodeURIComponent(next)}`)
 }

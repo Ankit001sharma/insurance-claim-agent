@@ -1,9 +1,14 @@
-"""Sign in and out with the app's password (see backend/api/auth.py).
+"""Sign in and out with an advisor's email and password, and who is signed in (see backend/api/auth.py).
 
-Guessing is limited (audit B6): 5 wrong passwords from one client lock that client out for 15 minutes,
-and 50 wrong passwords in an hour from anywhere lock sign-in for everyone for the rest of that hour.
-While locked, even the right password is refused (429), or guessing would simply go on. The counts are
-kept in memory, so each running instance counts its own and a restart clears them.
+Guessing is limited (audit B6): 5 wrong passwords from one client, or for one email from anywhere, lock that
+client or email out for 15 minutes, and 50 wrong passwords in an hour lock sign-in for everyone for the rest
+of that hour. While locked, even the right password is refused (429), or guessing would simply go on. The
+counts are kept in memory, so each running instance counts its own and a restart clears them.
+An attempt counts as wrong from the moment it arrives until it proves right: otherwise many guesses sent at
+once would all be let in before the first one is counted.
+
+An unknown email, a disabled account and a wrong password get the same answer after the same work, and are
+counted the same way, so nobody can find out who has an account.
 """
 import os
 import threading
@@ -11,15 +16,19 @@ import time
 
 from fastapi import APIRouter, HTTPException, Request, Response
 
+from backend import store
 from backend.api import auth
-from backend.api.schemas import LoginIn
+from backend.api.schemas import Advisor, LoginIn
+from backend.core import passwords
 
 router = APIRouter(prefix="/api", tags=["sign-in"])
 WRONG_PASSWORD_DELAY_SECONDS = 1.0  # slows down guessing
-MAX_FAILS_PER_CLIENT, CLIENT_WINDOW_SECONDS = 5, 15 * 60
+MAX_FAILS_PER_CLIENT, CLIENT_WINDOW_SECONDS = 5, 15 * 60     # and the same for one email
 MAX_FAILS_TOTAL, TOTAL_WINDOW_SECONDS = 50, 60 * 60
-_ALL = "*"                                   # the key that counts every client's failures
-_failures: dict[str, list[float]] = {}       # client -> times of its recent wrong passwords
+WRONG = "That email or password is not right."
+_ALL = ("all", "")                           # the key that counts everyone's failures
+# ("client", address), ("email", email) or _ALL -> its recent wrong attempts, as (time, email)
+_failures: dict[tuple[str, str], list[tuple[float, str]]] = {}
 _lock = threading.Lock()
 
 
@@ -37,27 +46,57 @@ def _client(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
-def _seconds_locked(client: str, now: float) -> int:
-    """0 if this client may try now; otherwise how many seconds until it may."""
+def _limits(key: tuple[str, str]) -> tuple[int, int]:
+    return (MAX_FAILS_TOTAL, TOTAL_WINDOW_SECONDS) if key == _ALL else (MAX_FAILS_PER_CLIENT, CLIENT_WINDOW_SECONDS)
+
+
+def _begin_attempt(client: str, email: str, now: float) -> int:
+    """0 if this attempt may go on: it then counts as wrong until _was_right or _forget. Otherwise how many
+    seconds until the next try."""
+    keys = (("client", client), ("email", email), _ALL)
     with _lock:
-        for key in list(_failures):            # drop old failures; forget clients with none left
-            window = TOTAL_WINDOW_SECONDS if key == _ALL else CLIENT_WINDOW_SECONDS
-            _failures[key] = [t for t in _failures[key] if now - t < window]
+        for key in list(_failures):            # drop old failures; forget keys with none left
+            _failures[key] = [f for f in _failures[key] if now - f[0] < _limits(key)[1]]
             if not _failures[key]:
                 del _failures[key]
-        mine, everyone = _failures.get(client, []), _failures.get(_ALL, [])
         waits = []
-        if len(mine) >= MAX_FAILS_PER_CLIENT:
-            waits.append(CLIENT_WINDOW_SECONDS - (now - mine[-MAX_FAILS_PER_CLIENT]))
-        if len(everyone) >= MAX_FAILS_TOTAL:
-            waits.append(TOTAL_WINDOW_SECONDS - (now - everyone[-MAX_FAILS_TOTAL]))
-        return max((int(w) + 1 for w in waits), default=0)
+        for key in keys:
+            most, window = _limits(key)
+            failed = _failures.get(key, [])
+            if len(failed) >= most:
+                waits.append(int(window - (now - failed[-most][0])) + 1)
+        if not waits:
+            for key in keys:
+                _failures.setdefault(key, []).append((now, email))
+        return max(waits, default=0)
 
 
-def _record_failure(client: str, now: float) -> None:
+def _forget(client: str, email: str, now: float) -> None:
+    """This attempt was not a wrong password."""
     with _lock:
-        for key in (client, _ALL):
-            _failures.setdefault(key, []).append(now)
+        for key in (("client", client), ("email", email), _ALL):
+            if (now, email) in _failures.get(key, []):
+                _failures[key].remove((now, email))
+
+
+def _was_right(client: str, email: str, now: float) -> None:
+    """Forgets this attempt and this email's earlier mistakes. Wrong guesses from the same client at other
+    emails still count, so an advisor cannot sign in between guesses to keep guessing a colleague's password."""
+    _forget(client, email, now)
+    with _lock:
+        _failures.pop(("email", email), None)
+        mine = ("client", client)
+        _failures[mine] = [f for f in _failures.get(mine, []) if f[1] != email]
+
+
+def _check_password(email: str, password: str) -> dict | None:
+    """The active advisor with this email and password, or None. Every path checks one hash."""
+    try:
+        advisor = store.find_advisor(email)
+    except ValueError:                         # not an email address: nobody has it
+        advisor = None
+    right = passwords.verify(password, store.password_hash_of(advisor["id"]) if advisor else None)
+    return advisor if right and advisor["active"] else None
 
 
 def _cookie_args() -> dict:
@@ -67,26 +106,35 @@ def _cookie_args() -> dict:
 
 @router.post("/login", status_code=204)
 def login(body: LoginIn, request: Request, response: Response) -> None:
-    """Checks the password and sets the session cookie. With no password set there is nothing to do.
-    429 (with Retry-After) after too many wrong passwords."""
+    """Checks the email and password and sets the session cookie. With sign-in off (local development) there is
+    nothing to do. 429 (with Retry-After) after too many wrong passwords."""
     if not auth.required():
         return
-    client, now = _client(request), _now()
-    wait = _seconds_locked(client, now)
+    client, email, now = _client(request), body.email.strip().lower(), _now()
+    wait = _begin_attempt(client, email, now)
     if wait:
         minutes = max(1, round(wait / 60))
         raise HTTPException(429, f"Too many wrong passwords. Try again in about {minutes} minute(s).",
                             headers={"Retry-After": str(wait)})
-    if not auth.password_ok(body.password):
-        _record_failure(client, now)
+    try:
+        advisor = _check_password(email, body.password)
+    except Exception:                          # the database is down: not the user's mistake
+        _forget(client, email, now)
+        raise
+    if advisor is None:
         time.sleep(WRONG_PASSWORD_DELAY_SECONDS)
-        raise HTTPException(401, "That password is not right.")
-    with _lock:
-        _failures.pop(client, None)
-    response.set_cookie(auth.COOKIE, auth.new_token(), max_age=auth.MAX_AGE_SECONDS, **_cookie_args())
-    return
+        raise HTTPException(401, WRONG)
+    _was_right(client, email, now)
+    store.record_login(advisor["id"])
+    response.set_cookie(auth.COOKIE, auth.new_token(advisor), max_age=auth.MAX_AGE_SECONDS, **_cookie_args())
 
 
 @router.post("/logout", status_code=204)
 def logout(response: Response) -> None:
     response.delete_cookie(auth.COOKIE, **_cookie_args())
+
+
+@router.get("/me", response_model=Advisor)
+def me(advisor: auth.CurrentAdvisor) -> dict:
+    """The signed-in advisor."""
+    return advisor

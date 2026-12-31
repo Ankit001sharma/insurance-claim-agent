@@ -4,6 +4,8 @@ import { RootRedirect } from './components/RootRedirect'
 import { ApprovalsPage } from './pages/ApprovalsPage'
 import { CasePage } from './pages/CasePage'
 import { CasesPage } from './pages/CasesPage'
+import { ClientPage } from './pages/ClientPage'
+import { ClientsPage } from './pages/ClientsPage'
 import { ComingSoon } from './pages/ComingSoon'
 import { DeadlinesPage } from './pages/DeadlinesPage'
 import { DraftPage } from './pages/DraftPage'
@@ -25,6 +27,8 @@ export default function App() {
         <Route path="cases/new" element={<NewCasePage />} />
         <Route path="cases/:id" element={<CasePage />} />
         <Route path="cases/:id/drafts/:kind" element={<DraftPage />} />
+        <Route path="clients" element={<ClientsPage />} />
+        <Route path="clients/:id" element={<ClientPage />} />
         <Route path="approvals" element={<ApprovalsPage />} />
         <Route path="deadlines" element={<DeadlinesPage />} />
         <Route path="rules" element={<RulesPage />} />

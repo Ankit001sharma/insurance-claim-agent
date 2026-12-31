@@ -1,7 +1,9 @@
 """Turns store rows and lifecycle state into the API's response shapes. No business rules here:
-stages, deadlines and actions come from backend/rules and backend/graph/lifecycle as they are."""
+stages, deadlines and actions come from backend/rules and backend/graph/lifecycle as they are.
+advisor_id: who is asking; the store leaves out cases they may not see."""
 from backend import store
 from backend.agents.single_agent import render_case
+from backend.api import owned_lifecycle as owned
 from backend.core.clock import today
 from backend.graph import lifecycle
 from backend.rules.deadlines import as_of
@@ -11,10 +13,10 @@ STATUS_KEYS = ("today", "stage", "deadlines", "actions", "warnings", "assumption
                "penalty_due_inr", "amounts", "last_error")
 
 
-def lifecycle_state(case_id: str) -> dict | None:
+def lifecycle_state(advisor_id, case_id: str) -> dict | None:
     """The lifecycle status mapped to schemas.Lifecycle, or None if the case is not opened yet."""
     try:
-        st = lifecycle.status(case_id)
+        st = owned.status(advisor_id, case_id)
     except KeyError:
         return None
     status = st["status"]
@@ -47,10 +49,21 @@ def _soonest(deadlines: list[dict]) -> list[dict]:
     return sorted(deadlines, key=lambda d: d["due"])
 
 
-def summary(case: dict) -> dict:
-    state = lifecycle_state(case["id"]) if case["job_status"] == "done" else None
+def client(advisor_id, row: dict) -> dict:
+    """mine: a new case can be made for this client (an admin also sees other advisors' clients)."""
+    return {**{k: row[k] for k in ("id", "name", "phone", "email", "created_at", "case_count")},
+            "mine": row["owner_advisor_id"] == advisor_id}
+
+
+def _client_ref(case: dict) -> dict | None:
+    """None for a case from before clients were added."""
+    return {"id": case["client_id"], "name": case["client_name"]} if case["client_name"] else None
+
+
+def summary(advisor_id, case: dict) -> dict:
+    state = lifecycle_state(advisor_id, case["id"]) if case["job_status"] == "done" else None
     deadlines = _soonest(_deadlines(state))
-    return {"id": case["id"], "title": case["title"], "insurer": case["case_input"].get("insurer", ""),
+    return {"id": case["id"], "title": case["title"], "client": _client_ref(case), "insurer": case["case_input"].get("insurer", ""),
             "rejection_reason": case["case_input"].get("rejection_reason_as_written", ""),
             "created_at": case["created_at"], "job_status": case["job_status"],
             "decision": (case.get("full_assessment") or {}).get("decision"),
@@ -59,38 +72,41 @@ def summary(case: dict) -> dict:
             "approvals_pending": len(_pending(state))}
 
 
-def detail(case: dict) -> dict:
+def detail(advisor_id, case: dict) -> dict:
     facts = case["case_input"].get("facts") or {}
-    state = lifecycle_state(case["id"]) if case["job_status"] == "done" else None
+    state = lifecycle_state(advisor_id, case["id"]) if case["job_status"] == "done" else None
     deadlines = _soonest(_deadlines(state))
     return {**{k: case[k] for k in ("id", "title", "created_at", "case_input", "rejection_date",
-                                    "job_status", "job_error")},
+                                    "job_status", "job_error", "consent")},
+            "client": _client_ref(case),
             "stay": stay_facts(facts.get("admission"), facts.get("discharge"), facts.get("hours_in_hospital")),
             "next_deadline": deadlines[0] if deadlines else None,
             "case_text": render_case(case["case_input"]),
             "trace_url": (case.get("full_assessment") or {}).get("trace_url"),
             "assessment": case.get("full_assessment"),
-            "lifecycle": state, **store.get_uploads(case["id"])}
+            "lifecycle": state, **store.get_uploads(advisor_id, case["id"])}
 
 
-def all_deadlines() -> list[dict]:
-    """Open and overdue deadlines of open cases, soonest first, each with its case's id, title and insurer."""
+def all_deadlines(advisor_id) -> list[dict]:
+    """Open and overdue deadlines of open cases, soonest first, each with its case's id, title, insurer and
+    owner (who gets the reminder; the API's answers leave the owner out)."""
     rows = []
-    for case in store.list_cases():
+    for case in store.list_cases(advisor_id):
         if case["job_status"] != "done":
             continue
-        for d in _deadlines(lifecycle_state(case["id"])):
+        for d in _deadlines(lifecycle_state(advisor_id, case["id"])):
             rows.append({**d, "case_id": case["id"], "case_title": case["title"],
-                         "insurer": case["case_input"].get("insurer", "")})
+                         "insurer": case["case_input"].get("insurer", ""),
+                         "owner_advisor_id": case["owner_advisor_id"]})
     return _soonest(rows)
 
 
-def all_approvals() -> list[dict]:
+def all_approvals(advisor_id) -> list[dict]:
     rows = []
-    for case in store.list_cases():
+    for case in store.list_cases(advisor_id):
         if case["job_status"] == "done":
             rows += [{**p, "case_id": case["id"], "case_title": case["title"]}
-                     for p in _pending(lifecycle_state(case["id"]))]
+                     for p in _pending(lifecycle_state(advisor_id, case["id"]))]
     rows.sort(key=lambda r: r["case_id"], reverse=True)                 # newest case first, then
     rows.sort(key=lambda r: r.get("drafted_on") or "", reverse=True)    # newest draft first (stable)
     return rows

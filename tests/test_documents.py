@@ -255,21 +255,24 @@ def test_sources_are_kept_only_while_they_match_the_form(papers):
 
 # ---------- through the API ----------
 pytest.importorskip("fastapi")
+from tests.clients import CONSENT, for_client
 from tests.test_api import CASE, _events, client  # noqa: F401
+
+READ = f"/api/documents/read?consent_version={CONSENT['version']}"
 
 
 def test_from_upload_to_a_case_that_shows_its_sources(client):  # noqa: F811
     documents = []
     for name, kind in NAMES.items():
-        r = client.post("/api/documents/read", content=(DOCS / f"{name}.pdf").read_bytes(),
+        r = client.post(READ, content=(DOCS / f"{name}.pdf").read_bytes(),
                         headers={"Content-Type": "application/pdf"})
         assert r.status_code == 200 and r.json()["unreadable_pages"] == []
         documents.append({"name": f"{name}.pdf", "kind": kind, "pages": r.json()["pages"]})
-    r = client.post("/api/documents/facts", json={"documents": documents})
+    r = client.post("/api/documents/facts", json=for_client(client, {"documents": documents}))
     assert r.status_code == 200, r.text
     admission = next(f for f in r.json()["facts"] if f["field"] == "admission")
     diagnosis = next(f for f in r.json()["facts"] if f["field"] == "diagnosis")
-    body = {**CASE, "documents": documents, "fact_sources": {
+    body = {**for_client(client, CASE), "documents": documents, "fact_sources": {
         "admission": admission["citations"], "diagnosis": diagnosis["citations"]}}   # CASE has another diagnosis
     case_id = client.post("/api/cases", json=body).json()["id"]
     assert _events(client, case_id)[-1][0] == "done"
@@ -279,24 +282,24 @@ def test_from_upload_to_a_case_that_shows_its_sources(client):  # noqa: F811
 
 
 def test_a_typed_in_case_has_no_documents(client):  # noqa: F811
-    case_id = client.post("/api/cases", json=CASE).json()["id"]
+    case_id = client.post("/api/cases", json=for_client(client, CASE)).json()["id"]
     _events(client, case_id)
     case = client.get(f"/api/cases/{case_id}").json()
     assert case["documents"] == [] and case["fact_sources"] == {}
 
 
 def test_api_refuses_what_it_cannot_read(client, monkeypatch):  # noqa: F811
-    r = client.post("/api/documents/read", content=b"hello")
+    r = client.post(READ, content=b"hello")
     assert r.status_code == 422 and "not a PDF" in r.json()["detail"]
     monkeypatch.setattr("backend.api.routes.documents.MAX_BYTES", 100)
-    assert client.post("/api/documents/read", content=b"%PDF-" + b"x" * 200).status_code == 413
+    assert client.post(READ, content=b"%PDF-" + b"x" * 200).status_code == 413
     long = [{"name": f"{i}.pdf", "kind": "other", "pages": [{"page": 1, "text": "x" * 40_000}]} for i in range(2)]
-    assert "too long" in client.post("/api/documents/facts", json={"documents": long}).json()["detail"]
+    assert "too long" in client.post("/api/documents/facts", json=for_client(client, {"documents": long})).json()["detail"]
     monkeypatch.setattr(reader, "read_documents", lambda *a, **k: 1 / 0)
-    r = client.post("/api/documents/facts", json={"documents": long[:1]})
+    r = client.post("/api/documents/facts", json=for_client(client, {"documents": long[:1]}))
     assert r.status_code == 503 and "type the facts" in r.json()["detail"]
 
 
 def test_documents_need_a_sign_in(client, monkeypatch):  # noqa: F811
-    monkeypatch.setenv("APP_PASSWORD", "x")
-    assert client.post("/api/documents/read", content=b"%PDF-").status_code == 401
+    monkeypatch.delenv("ALLOW_NO_PASSWORD")
+    assert client.post(READ, content=b"%PDF-").status_code == 401

@@ -1,12 +1,14 @@
-import { BookOpen, CalendarClock, FolderOpen, Settings, Stamp, type LucideIcon } from 'lucide-react'
+import { BookOpen, CalendarClock, FolderOpen, Settings, Stamp, Users, type LucideIcon } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 import { useApprovals } from '../api/queries'
+import { AccountBlock } from './AccountBlock'
 import { Brand } from './Brand'
 
 type NavItem = { to: string; label: string; icon: LucideIcon; badge?: boolean }
 
 const MAIN: NavItem[] = [
   { to: '/cases', label: 'Cases', icon: FolderOpen },
+  { to: '/clients', label: 'Clients', icon: Users },
   { to: '/approvals', label: 'Approvals', icon: Stamp, badge: true },
   { to: '/deadlines', label: 'Deadlines', icon: CalendarClock },
   { to: '/rules', label: 'Rules library', icon: BookOpen },
@@ -46,12 +48,12 @@ function Item({ item, waiting, onNavigate }: { item: NavItem; waiting: number; o
   )
 }
 
-/** The navy sidebar: product mark, the main links, Settings at the bottom. Also the phone drawer's content. */
+/** The navy sidebar: product mark, the main links, then Settings and the account at the bottom. Also the phone drawer's content. */
 export function SideNav({ onNavigate }: { onNavigate?: () => void }) {
   const approvals = useApprovals()
   const waiting = approvals.data?.length ?? 0
   return (
-    <div className="on-navy flex h-full flex-col bg-sidebar px-3 py-4">
+    <div className="on-navy flex h-full flex-col overflow-y-auto bg-sidebar px-3 py-4">
       <div className="px-2 pb-6">
         <Brand onNavigate={onNavigate} />
       </div>
@@ -67,6 +69,7 @@ export function SideNav({ onNavigate }: { onNavigate?: () => void }) {
           ))}
         </ul>
       </nav>
+      <AccountBlock />
     </div>
   )
 }

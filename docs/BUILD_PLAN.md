@@ -559,7 +559,7 @@ award → complied → case shows closed. Build and lint clean.
 error messages in plain words; focus outlines; colour contrast at least 4.5:1 for text; page titles.
 Settings page: shows model in use, fake mode on/off, simulated date (read-only from `/api/health`).
 
-**Task 2: protect it**: the app will hold personal and health data. Add `APP_PASSWORD` (env):
+**Task 2: protect it** (the shared password was replaced by advisor accounts on 31 Dec 2026, see PROGRESS.md): the app will hold personal and health data. Add one shared password (env):
 a login page that posts the password, the API sets an http-only, secure, same-site session cookie
 (signed with `SESSION_SECRET`), and every `/api` route except `/api/health` and the login requires
 it. No password set → the app refuses to start unless `ALLOW_NO_PASSWORD=1` (local dev).
@@ -573,7 +573,7 @@ non-`/api` paths). `.dockerignore` excludes `.env`, `.venv`, `data/app/`, `data/
 
 **Task 4: Cloud Run** (write `docs/DEPLOY.md` with exact commands; the owner runs them):
 new GCP project; enable Run, Artifact Registry, Secret Manager; secrets `GEMINI_API_KEY`,
-`APP_PASSWORD`, `SESSION_SECRET`, Langfuse keys; build with Cloud Build; deploy with
+`ADMIN_EMAIL`, `ADMIN_PASSWORD`, `SESSION_SECRET`, Langfuse keys; build with Cloud Build; deploy with
 `--min-instances 0 --max-instances 1` (one worker, SQLite single writer, free-tier rate limits),
 `--memory 1Gi`. **Storage warning in the doc and on the Settings page**: Cloud Run's disk is wiped
 on restart, so cases on the deployed demo are temporary until the Postgres step (backlog). Region
@@ -602,4 +602,4 @@ the medical details still reach the provider. See docs/DEPLOY.md, "Privacy".
 4. Stronger model for the judge (compare on dev and held-out; decide with the cost per case).
    Tooling and free baseline done 20 Dec; trying a stronger model needs a paid key (PROGRESS.md).
 5. More held-out insurer-win judgments; clean the dev inputs that leak the answer (review B10).
-6. B2B vs B2C decision (week 6), then multi-user accounts.
+6. ~~B2B vs B2C decision~~ (31 Dec: advisors, B2B); ~~advisor accounts, in 4 sessions~~ (done 31 Dec, PROGRESS.md).

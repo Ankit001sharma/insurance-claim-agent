@@ -2,8 +2,9 @@
 
     uvicorn backend.api.main:app --reload --port 8000        (docs at http://localhost:8000/docs)
 
-APP_PASSWORD and SESSION_SECRET protect every /api route except health and login (backend/api/auth.py);
-with no password the app refuses to start unless ALLOW_NO_PASSWORD=1 (local development only).
+Every /api route except health and login needs an advisor's account (backend/api/auth.py): ADMIN_EMAIL and
+ADMIN_PASSWORD make the first admin, SESSION_SECRET signs the sessions. Without them the app refuses to start
+unless ALLOW_NO_PASSWORD=1 (local development only).
 AGENTS_FAKE=1 uses fake agents (no model calls). ALLOW_SIMULATED_TODAY=1 lets a request set the date
 with the X-Simulated-Today header (demos and tests); otherwise the header is ignored.
 POSTGRES_URL keeps cases in Postgres instead of SQLite files in data/app/ (backend/core/db.py).
@@ -16,11 +17,20 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
 
 from backend import store
 from backend.api import auth
-from backend.api.routes import cases, documents, overview, reminders, signin
+from backend.api.routes import (
+    advisors,
+    cases,
+    clients,
+    documents,
+    overview,
+    reminders,
+    signin,
+)
 from backend.core import db
 from backend.core.clock import startup_warning, use_today
 from backend.core.config import flag
@@ -32,7 +42,7 @@ MAX_BODY_BYTES = 32 * 1024 * 1024   # a request body; uploads are 10 MB at most 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    auth.check_settings()  # refuse to start unprotected
+    auth.check_settings()  # refuse to start unprotected; makes the first admin
     if startup_warning():
         print(startup_warning(), flush=True)
     if db.postgres_url():
@@ -115,15 +125,24 @@ def _too_large() -> str:
 
 
 class RequireSignIn:
-    """Answers 401 to /api requests without a valid session cookie, when a password is set."""
+    """Answers 401 to /api requests without a valid session cookie; otherwise the routes find who is asking
+    in request.state.advisor (auth.current_advisor)."""
 
     def __init__(self, app_):
         self.app = app_
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] == "http" and not auth.allowed(scope["path"], Request(scope).cookies):
-            return await JSONResponse({"detail": "Please sign in."}, status_code=401)(scope, receive, send)
+        if scope["type"] == "http" and auth.needs_sign_in(scope["path"]):
+            advisor = await run_in_threadpool(auth.advisor_for, Request(scope).cookies)   # reads the database
+            if advisor is None:
+                return await JSONResponse({"detail": "Please sign in."}, status_code=401)(scope, receive, send)
+            scope.setdefault("state", {})["advisor"] = advisor
         await self.app(scope, receive, send)
+
+
+def not_found(_request, error: store.NoSuchCase | store.NoSuchClient) -> JSONResponse:
+    """A case (or client) that does not exist and another advisor's get the same 404, so numbers cannot be probed."""
+    return JSONResponse({"detail": str(error)}, status_code=404)
 
 
 def serve_frontend(app_: FastAPI, dist: Path) -> None:
@@ -143,12 +162,16 @@ def serve_frontend(app_: FastAPI, dist: Path) -> None:
         return FileResponse(dist / "index.html", headers={"Cache-Control": "no-cache"})
 
 
+app.add_exception_handler(store.NoSuchCase, not_found)
+app.add_exception_handler(store.NoSuchClient, not_found)
 app.add_middleware(SimulatedToday)
 app.add_middleware(RequireSignIn)
 app.add_middleware(LimitBodySize)
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"], allow_methods=["*"],
                    allow_headers=["*"])
 app.include_router(signin.router)
+app.include_router(advisors.router)
+app.include_router(clients.router)
 app.include_router(cases.router)
 app.include_router(documents.router)
 app.include_router(overview.router)

@@ -1,4 +1,5 @@
-"""Email reminders before deadlines: one email a run, listing every reminder due (none: no email).
+"""Email reminders before deadlines: each run sends each advisor one email, listing the reminders due on their
+own cases (none: no email). Cases with nobody to email (no owner, or a disabled account) go to REMINDER_TO.
 
 Cloud Scheduler calls POST /api/reminders/run once a day (docs/DEPLOY.md); `python -m scripts.reminders`
 does the same by hand. Which reminders are due is decided by backend/rules/reminders.py; this file
@@ -54,9 +55,26 @@ def problems() -> list[str]:
     return out
 
 
-def pending() -> list[dict]:
-    """The reminders a run would send now."""
-    return rules.due(views.all_deadlines(), store.reminders_sent(), days())
+def pending(advisor_id) -> list[dict]:
+    """The reminders a run would send now, for the cases this advisor may see."""
+    return rules.due(views.all_deadlines(advisor_id), store.reminders_sent(advisor_id), days())
+
+
+def addresses_for(advisor: dict | None) -> list[str]:
+    """Where an advisor's reminders go: their own address, or REMINDER_TO if they cannot get them."""
+    return [advisor["email"]] if advisor and advisor["active"] and advisor["email"] else mail.recipients()
+
+
+def emails(items: list[dict]) -> list[dict]:
+    """[{"to": [address], "reminders": [...], "fallback": bool}], one per advisor, in the order given."""
+    advisors = {a["id"]: a for a in store.list_advisors()}
+    out: dict[tuple, dict] = {}
+    for i in items:
+        owner = advisors.get(i.get("owner_advisor_id"))
+        fallback = not (owner and owner["active"])
+        to = addresses_for(owner)
+        out.setdefault((fallback, *to), {"to": to, "reminders": [], "fallback": fallback})["reminders"].append(i)
+    return list(out.values())
 
 
 def _date(value: str) -> str:
@@ -74,7 +92,7 @@ def _one_line(text: str) -> str:
     return text if len(text) <= MAX_INSURER_CHARS else text[:MAX_INSURER_CHARS - 1] + "…"
 
 
-def compose(items: list[dict], now: date, url: str = "") -> tuple[str, str]:
+def compose(items: list[dict], now: date, url: str = "", fallback: bool = False) -> tuple[str, str]:
     """(subject, plain-text body) for these reminders."""
     soon = sum(1 for i in items if i["kind"] != rules.OVERDUE)
     passed = len(items) - soon
@@ -99,40 +117,61 @@ def compose(items: list[dict], now: date, url: str = "") -> tuple[str, str]:
         lines.append(f"  Open the case: {url}/cases/{case_id}" if url else f"  Open case {case_id} in the app.")
         lines.append("")
     lines += ["Nothing is ever sent for you: open the case to record what happened or to approve a letter.",
-              "You get these emails because your address is in REMINDER_TO where the app runs."]
+              "You get this email because " + ("your address is in REMINDER_TO where the app runs, and these "
+                                               "cases have no active advisor to email." if fallback else
+                                               "these are your cases.")]
     return subject, "\n".join(lines)
 
 
 def run(dry_run: bool = False) -> dict:
-    """Send the reminders due now, in one email. Raises mail.MailError, or ValueError for bad settings or a
-    simulated date; nothing is recorded as sent then."""
+    """Send the reminders due now, one email per advisor. Raises mail.MailError, or ValueError for bad settings
+    or a simulated date. A reminder that could not be sent is not recorded, so the next run tries it again; the
+    ones already sent are not repeated."""
     now = today()
     if problems() and not dry_run:
         raise mail.MailError("Reminders are not set up: " + " ".join(problems()))
     if not dry_run and now != real_today() and not flag("ALLOW_SIMULATED_TODAY"):
         # A reminder sent on a made-up date is recorded as sent for real, and would never go out on the day.
         raise ValueError(f"Today is simulated ({now}); reminders are only sent on the real date. Use --dry-run.")
-    items = pending()
-    result = {"today": now, "reminders": items, "sent": False, "to": []}
+    items = pending(store.SYSTEM)
+    result = {"today": now, "reminders": items, "sent": False, "to": [], "emails": emails(items)}
     if dry_run or not items:
         return result
-    claimed = store.claim_reminders([{**i, "key": rules.key(i, i["kind"])} for i in items])
-    items = [i for i in items if rules.key(i, i["kind"]) in claimed]   # another run may have sent the rest
+    sent, to, failed = [], [], []
+    for email in result["emails"]:
+        if not email["to"]:
+            cases = ", ".join(sorted({i["case_id"] for i in email["reminders"]}))
+            failed.append(f"Nobody to email about {cases}: set REMINDER_TO.")
+            continue
+        try:
+            sent += _send_one(email, now)
+            to += email["to"]
+        except mail.AddressRefused as e:          # the others can still get theirs
+            failed.append(str(e))
+    if failed:
+        raise mail.MailError(" ".join(failed) + (f" The other {len(sent)} reminder(s) were sent." if sent else ""))
+    return {**result, "reminders": sent, "sent": bool(sent), "to": list(dict.fromkeys(to)) if sent else []}
+
+
+def _send_one(email: dict, now: date) -> list[dict]:
+    """One advisor's email. Returns the reminders in it: none if another run has just sent them."""
+    claimed = store.claim_reminders(store.SYSTEM, [{**i, "key": rules.key(i, i["kind"])} for i in email["reminders"]])
+    items = [i for i in email["reminders"] if rules.key(i, i["kind"]) in claimed]
     if not items:
-        return {**result, "reminders": []}
+        return []
     try:
-        to = mail.send(*compose(items, now, app_url()))
+        mail.send(*compose(items, now, app_url(), email["fallback"]), email["to"])
     except BaseException:          # whatever went wrong, the email did not go: try again next run
-        store.release_reminders(claimed)
+        store.release_reminders(store.SYSTEM, claimed)
         raise
-    return {**result, "reminders": items, "sent": True, "to": to}
+    return items
 
 
-def send_test() -> list[str]:
-    """A test email, to check the settings. Records nothing. Raises mail.MailError."""
+def send_test(to: list[str]) -> list[str]:
+    """A test email to these addresses, to check the settings. Records nothing. Raises mail.MailError."""
     when = ", ".join(_days(d) for d in days())
     return mail.send("Test email from your claim agent",
                      "Email reminders are working.\n\n"
                      f"You will get an email when your own deadline is {when} away, and when any deadline "
                      "passes (yours, the insurer's or the Ombudsman's).\n"
-                     + (f"\nThe app: {app_url()}\n" if app_url() else ""))
+                     + (f"\nThe app: {app_url()}\n" if app_url() else ""), to)

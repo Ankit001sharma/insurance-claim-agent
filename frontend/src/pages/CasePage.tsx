@@ -42,6 +42,12 @@ export function CasePage() {
           crumbs={[{ label: 'Cases', to: '/cases' }]}
           crumbLabel={item.id}
         >
+          <p className="mb-2 text-sm text-muted">
+            Client:{' '}
+            {item.client
+              ? <Link to={`/clients/${item.client.id}`} className="font-medium text-accent-strong hover:underline">{item.client.name}</Link>
+              : 'none (this case was made before clients were added)'}
+          </p>
           <div className="flex flex-wrap gap-2">
             <Chip tone="grey">{String(item.case_input.insurer ?? '')}</Chip>
             {item.lifecycle && <Chip tone="grey">{stageLabel(item.lifecycle.stage)}</Chip>}

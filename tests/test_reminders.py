@@ -10,6 +10,7 @@ from backend import store
 from backend.api.routes import reminders as reminder_routes
 from backend.notify import mail, reminders
 from backend.rules import reminders as rules
+from tests.clients import store_case
 from tests.test_api import _create, make_client
 
 TOKEN = "t" * 40
@@ -67,6 +68,7 @@ def test_email_text_has_no_health_details():
              {**_deadline(id="insurer_reply", who="insurer", what="Insurer resolves the complaint", status="overdue",
                           days_late=1, due="2026-01-01", kind="overdue"), "insurer": "Star Health"}]
     subject, body = reminders.compose(items, date(2026, 1, 2), "https://app.example")
+    assert "these are your cases" in body
     assert subject == "Claim deadlines: 1 coming up, 1 passed"
     assert "CF-0001 (Star Health)" in body and body.count("https://app.example/cases/CF-0001") == 1
     assert "21 Feb 2026, 7 days left" in body and "was due 1 Jan 2026, 1 day ago" in body
@@ -88,14 +90,16 @@ def test_unexpected_send_error_still_releases_the_reminders(monkeypatch, tmp_pat
         monkeypatch.setenv(k, v)
     monkeypatch.delenv("APP_URL", raising=False)
     monkeypatch.delenv("REMINDER_DAYS", raising=False)
-    monkeypatch.setattr(reminders, "pending", lambda: [{**_deadline(days_left=5), "kind": "7d"}])
+    monkeypatch.setattr(reminders, "pending", lambda _: [{**_deadline(days_left=5), "kind": "7d"}])
+
+    assert store_case("local", "t", {}) == "CF-0001"                    # the case in _deadline()
 
     def boom(*a):
         raise UnicodeEncodeError("ascii", "ä", 0, 1, "a non-ASCII password")
     monkeypatch.setattr(mail, "send", boom)
     with pytest.raises(UnicodeEncodeError):
         reminders.run()
-    assert store.reminders_sent() == set()
+    assert store.reminders_sent(store.SYSTEM) == set()
 
 
 def test_no_sending_on_a_simulated_date(monkeypatch, tmp_path):
@@ -104,13 +108,13 @@ def test_no_sending_on_a_simulated_date(monkeypatch, tmp_path):
     for k, v in {"SMTP_USER": "a@gmail.com", "SMTP_PASSWORD": "x", "REMINDER_TO": "me@example.com"}.items():
         monkeypatch.setenv(k, v)
     monkeypatch.delenv("ALLOW_SIMULATED_TODAY", raising=False)
-    monkeypatch.setattr(reminders, "pending", lambda: [{**_deadline(days_left=5), "kind": "7d"}])
+    monkeypatch.setattr(reminders, "pending", lambda _: [{**_deadline(days_left=5), "kind": "7d"}])
     monkeypatch.setattr(mail, "send", lambda *a: pytest.fail("sent on a simulated date"))
     with use_today("2030-01-01"):
         with pytest.raises(ValueError, match="simulated"):
             reminders.run()
         assert reminders.run(dry_run=True)["reminders"]        # a dry run is fine
-    assert store.reminders_sent() == set()
+    assert store.reminders_sent(store.SYSTEM) == set()
 
 
 # ---------- sending, through a fake SMTP server ----------
@@ -216,7 +220,7 @@ def test_failed_email_is_tried_again_next_run(client, smtp):
     smtp.fail = "down"
     r = _run(client, "2025-02-05")
     assert r.status_code == 502 and "smtp.gmail.com" in r.json()["detail"]
-    assert store.reminders_sent() == set()
+    assert store.reminders_sent(store.SYSTEM) == set()
     smtp.fail = None
     assert _run(client, "2025-02-06").json()["sent"] is True
 
@@ -243,7 +247,7 @@ def test_run_needs_the_token_and_email_settings(client, smtp, monkeypatch):
 
 
 def test_scheduler_needs_no_sign_in_but_the_rest_does(client, smtp, monkeypatch):
-    monkeypatch.setenv("APP_PASSWORD", "pw")
+    monkeypatch.delenv("ALLOW_NO_PASSWORD")
     monkeypatch.setenv("SESSION_SECRET", "s" * 40)
     assert _run(client, "2025-02-05").status_code == 200
     assert _run(client, "2025-02-05", token="nope").status_code == 401
@@ -261,7 +265,7 @@ def test_setup_page_and_test_email(client, smtp):
     r = client.post("/api/reminders/test")
     assert r.status_code == 200 and r.json()["to"] == ["me@example.com"]
     assert smtp.sent[0]["Subject"] == "Test email from your claim agent"
-    assert store.reminders_sent() == set()                                     # a test records nothing
+    assert store.reminders_sent(store.SYSTEM) == set()                                     # a test records nothing
     again = client.post("/api/reminders/test")
     assert again.status_code == 429 and len(smtp.sent) == 1                    # not again straight away
 
@@ -285,3 +289,101 @@ def test_bad_reminder_settings_are_listed_not_an_error(client, smtp, monkeypatch
     assert any("REMINDER_DAYS" in p for p in s["problems"]) and any("APP_URL" in p for p in s["problems"])
     assert _run(client, "2025-02-05").status_code == 503
     assert smtp.sent == []
+
+
+# ---------- each advisor gets their own (31 Dec, advisor accounts, session 2) ----------
+ON = "2025-02-05"                                # the insurer's 14 days have just passed
+
+
+@pytest.fixture
+def advisors(client, smtp, monkeypatch):
+    """Asha and Ravi, each with a case that has an overdue deadline, plus a case nobody owns."""
+    out = {}
+    for who in ("asha", "ravi"):
+        out[who] = store.create_advisor(f"{who}@example.com", who.title(), "", "no password", role="advisor")
+    for who in ("asha", "ravi", "nobody"):
+        case_id = _create(client)                # made as the local user, then handed over
+        client.post(f"/api/cases/{case_id}/events", json={"kind": "complaint_sent", "on": "2025-01-21"})
+        with store._open() as run:
+            run("UPDATE cases SET owner_advisor_id = ? WHERE id = ?", (out[who]["id"] if who in out else None, case_id))
+        out[f"{who}_case"] = case_id
+    return out
+
+
+def _sent_to(smtp) -> dict[str, set[str]]:
+    """{address: case numbers in its emails}"""
+    out = {}
+    for msg in smtp.sent:
+        out.setdefault(msg["To"], set()).update(w.strip(".") for w in msg.get_content().split() if w.startswith("CF-"))
+    return out
+
+
+def test_each_advisor_is_emailed_about_their_own_cases_only(client, smtp, advisors):
+    r = _run(client, ON)
+    assert r.status_code == 200 and r.json()["sent"] and len(r.json()["reminders"]) == 3
+    assert _sent_to(smtp) == {"asha@example.com": {advisors["asha_case"]}, "ravi@example.com": {advisors["ravi_case"]},
+                              "me@example.com": {advisors["nobody_case"]}}       # REMINDER_TO: only the rest
+    for msg in smtp.sent:
+        assert ("REMINDER_TO" in msg.get_content()) is (msg["To"] == "me@example.com")
+    assert _run(client, ON).json()["sent"] is False and len(smtp.sent) == 3
+
+
+def test_a_disabled_advisors_deadlines_go_to_the_fallback(client, smtp, advisors):
+    store.disable_advisor(advisors["asha"]["id"])
+    _run(client, ON)
+    assert _sent_to(smtp) == {"ravi@example.com": {advisors["ravi_case"]},
+                              "me@example.com": {advisors["asha_case"], advisors["nobody_case"]}}
+
+
+def test_no_fallback_address_is_an_error_but_the_others_are_sent(client, smtp, advisors, monkeypatch):
+    monkeypatch.delenv("REMINDER_TO")
+    r = _run(client, ON)
+    assert r.status_code == 502 and f"Nobody to email about {advisors['nobody_case']}" in r.json()["detail"]
+    assert set(_sent_to(smtp)) == {"asha@example.com", "ravi@example.com"}
+    monkeypatch.setenv("REMINDER_TO", "me@example.com")
+    assert [x["case_id"] for x in _run(client, ON).json()["reminders"]] == [advisors["nobody_case"]]
+
+
+def test_one_refused_address_does_not_stop_the_others(client, smtp, advisors, monkeypatch):
+    real = FakeSMTP.send_message
+
+    def refuses_asha(self, msg):
+        if msg["To"] == "asha@example.com":
+            raise smtplib.SMTPRecipientsRefused({})
+        real(self, msg)
+    monkeypatch.setattr(FakeSMTP, "send_message", refuses_asha)
+    assert _run(client, ON).status_code == 502
+    assert set(_sent_to(smtp)) == {"ravi@example.com", "me@example.com"}
+    monkeypatch.setattr(FakeSMTP, "send_message", real)
+    assert [x["case_id"] for x in _run(client, ON).json()["reminders"]] == [advisors["asha_case"]]
+
+
+def test_a_wrong_mail_password_is_tried_once_not_once_per_advisor(client, smtp, advisors):
+    smtp.fail = "auth"
+    assert _run(client, ON).status_code == 502
+    assert len(smtp.logins) == 1 and store.reminders_sent(store.SYSTEM) == set()
+
+
+def test_an_advisor_sees_their_own_address_and_cases_in_settings(client, smtp, advisors, monkeypatch):
+    from backend.api import auth
+    monkeypatch.setenv("REMINDER_TO", "me@example.com, broken-owner-address")
+    monkeypatch.setattr(auth, "LOCAL", store.get_advisor(advisors["asha"]["id"]))      # signed in as Asha
+    r = client.get("/api/reminders", headers={"X-Simulated-Today": ON})
+    assert r.json()["to"] == ["asha@example.com"]
+    assert [x["case_id"] for x in r.json()["due_now"]] == [advisors["asha_case"]]
+    assert "me@example.com" not in r.text and "broken-owner-address" not in r.text and "ravi" not in r.text
+    monkeypatch.setenv("REMINDER_TO", "")
+    assert client.get("/api/reminders").json()["email_ready"] is True                  # she needs no fallback
+    assert client.post("/api/reminders/test").json()["to"] == ["asha@example.com"]
+
+
+def test_dry_run_shows_each_email_and_sends_none(smtp, advisors, monkeypatch, capsys):
+    from backend.core.clock import use_today
+    from scripts import reminders as cli
+    monkeypatch.setattr("sys.argv", ["reminders", "--dry-run"])
+    with use_today(ON):
+        assert cli.main() == 0
+    out = capsys.readouterr().out
+    assert [line for line in out.splitlines() if line.startswith("To: ")] == [
+        "To: me@example.com", "To: ravi@example.com", "To: asha@example.com"]          # newest case first
+    assert smtp.sent == [] and store.reminders_sent(store.SYSTEM) == set()

@@ -16,10 +16,11 @@ pytest.importorskip("langgraph")
 from fastapi.testclient import TestClient
 
 from backend import store
-from backend.api import jobs
+from backend.api import auth, jobs
 from backend.api.main import app
-from backend.core import db
+from backend.core import db, passwords
 from backend.graph import lifecycle
+from tests.clients import for_client, store_case
 
 TEST_URL = os.getenv("TEST_POSTGRES_URL", "")
 CASE = {
@@ -40,7 +41,6 @@ def storage(request, monkeypatch, tmp_path):
     monkeypatch.setenv("ALLOW_SIMULATED_TODAY", "1")
     monkeypatch.setenv("ALLOW_NO_PASSWORD", "1")
     monkeypatch.setenv("TRACING", "off")
-    monkeypatch.delenv("APP_PASSWORD", raising=False)
     monkeypatch.delenv("K_SERVICE", raising=False)
     monkeypatch.setattr("backend.core.llm.completion", lambda *a, **k: pytest.fail("a real model was called"))
     monkeypatch.setattr(jobs, "FAKE_STEP_SECONDS", 0)
@@ -76,55 +76,56 @@ def _finish_jobs():
 
 
 def test_store_keeps_cases_jobs_and_progress(storage):
-    first = store.create_case("Star: ₹ and 100%?", CASE, "2025-01-20")
-    second = store.create_case("Second", CASE)
+    first = store_case("local", "Star: ₹ and 100%?", CASE, "2025-01-20")
+    second = store_case("local", "Second", CASE)
     assert (first, second) == ("CF-0001", "CF-0002")
-    assert store.get_case("CF-9999") is None
-    case = store.get_case(first)
+    assert store.get_case("local", "CF-9999") is None
+    case = store.get_case("local", first)
     assert case["title"] == "Star: ₹ and 100%?" and case["case_input"] == {**CASE, "id": first}
     assert case["job_status"] == "queued" and case["full_assessment"] is None
-    assert {c["id"] for c in store.list_cases()} == {first, second}
+    assert {c["id"] for c in store.list_cases("local")} == {first, second}
 
-    store.save_assessment(first, {"decision": "contest", "trace": ["long"]})
-    store.set_job(first, "done")
+    store.save_assessment("local", first, {"decision": "contest", "trace": ["long"]})
+    store.set_job("local", first, "done")
     _stop()
-    case = store.get_case(first)
+    case = store.get_case("local", first)
     assert case["full_assessment"] == {"decision": "contest"} and case["job_status"] == "done"
 
-    assert [store.add_progress(first, "judge", f"step {i}", {"n": i}) for i in range(3)] == [1, 2, 3]
-    assert store.add_progress(second, "judge", "its own numbers") == 1
-    assert [(p["seq"], p["details"]["n"]) for p in store.get_progress(first, after_seq=1)] == [(2, 1), (3, 2)]
-    store.clear_progress(first)
-    assert store.get_progress(first) == [] and len(store.get_progress(second)) == 1
+    assert [store.add_progress("local", first, "judge", f"step {i}", {"n": i}) for i in range(3)] == [1, 2, 3]
+    assert store.add_progress("local", second, "judge", "its own numbers") == 1
+    assert [(p["seq"], p["details"]["n"]) for p in store.get_progress("local", first, after_seq=1)] == [(2, 1), (3, 2)]
+    store.clear_progress("local", first)
+    assert store.get_progress("local", first) == [] and len(store.get_progress("local", second)) == 1
 
 
 def test_papers_are_kept_with_their_case(storage):
     papers = [{"name": "bill ₹.pdf", "kind": "hospital_bill", "pages": [{"page": 1, "text": "Grand Total\n49,000.00"}]}]
     sources = {"amount_claimed_inr": [{"source": "upload:1", "page": 1, "quote": "49,000.00"}]}
-    with_papers = store.create_case("With", CASE, None, papers, sources)
-    typed_in = store.create_case("Without", CASE)
+    with_papers = store_case("local", "With", CASE, None, papers, sources)
+    typed_in = store_case("local", "Without", CASE)
     _stop()
-    assert store.get_uploads(with_papers) == {"documents": papers, "fact_sources": sources}
-    assert store.get_uploads(typed_in) == {"documents": [], "fact_sources": {}}
+    assert store.get_uploads("local", with_papers) == {"documents": papers, "fact_sources": sources}
+    assert store.get_uploads("local", typed_in) == {"documents": [], "fact_sources": {}}
 
 
 def test_cases_created_at_the_same_moment_get_different_ids(storage):
     with ThreadPoolExecutor(8) as pool:
-        ids = list(pool.map(lambda i: store.create_case(f"Case {i}", CASE), range(20)))
+        ids = list(pool.map(lambda i: store_case("local", f"Case {i}", CASE), range(20)))
     assert sorted(ids) == [f"CF-{n:04d}" for n in range(1, 21)]
 
 
 def test_a_reminder_is_claimed_once_even_by_two_runs_at_once(storage):
-    keys = [("CF-0001", "ombudsman_filing", "2026-02-21", k) for k in ("30d", "7d")]
+    case_id = store_case("local", "Reminded", CASE)
+    keys = [(case_id, "ombudsman_filing", "2026-02-21", k) for k in ("30d", "7d")]
     rows = [{"key": k, "what": "Last day to complain to the Ombudsman"} for k in keys]
     with ThreadPoolExecutor(4) as pool:
-        claims = list(pool.map(lambda _: store.claim_reminders(rows), range(4)))
+        claims = list(pool.map(lambda _: store.claim_reminders("local", rows), range(4)))
     assert sum(len(c) for c in claims) == 2                        # each key claimed by exactly one run
-    assert set().union(*claims) == set(keys) == store.reminders_sent()
-    store.release_reminders(keys[:1])
-    assert store.reminders_sent() == set(keys[1:])
-    assert store.claim_reminders(rows) == set(keys[:1])
-    recent = store.recent_reminders()
+    assert set().union(*claims) == set(keys) == store.reminders_sent("local")
+    store.release_reminders("local", keys[:1])
+    assert store.reminders_sent("local") == set(keys[1:])
+    assert store.claim_reminders("local", rows) == set(keys[:1])
+    recent = store.recent_reminders("local")
     assert len(recent) == 2 and recent[0]["what"] == "Last day to complain to the Ombudsman"
 
 
@@ -132,7 +133,7 @@ def test_a_case_survives_a_restart_and_carries_on(storage):
     headers = {"X-Simulated-Today": "2025-01-22"}
     with TestClient(app, headers=headers) as client:
         assert client.get("/api/health").json()["storage"] == storage
-        case_id = client.post("/api/cases", json=CASE).json()["id"]
+        case_id = client.post("/api/cases", json=for_client(client, CASE)).json()["id"]
         _finish_jobs()
         case = client.get(f"/api/cases/{case_id}").json()
         assert case["job_status"] == "done", case["job_error"]
@@ -151,8 +152,8 @@ def test_a_case_survives_a_restart_and_carries_on(storage):
 
 def test_an_assessment_cut_off_by_a_restart_can_be_retried(storage):
     """Stopped half way through opening the case: its state is saved, but it is not waiting for anything."""
-    case_id = store.create_case("Cut off", CASE, "2025-01-20")
-    store.set_job(case_id, "running")
+    case_id = store_case("local", "Cut off", CASE, "2025-01-20")
+    store.set_job("local", case_id, "running")
 
     class Stopped(BaseException):
         """The process died (not an error the drafter could report)."""
@@ -181,17 +182,20 @@ def test_an_assessment_cut_off_by_a_restart_can_be_retried(storage):
 
 
 def test_finished_and_failed_cases_are_left_alone_at_start(storage):
-    ids = [store.create_case(s, CASE) for s in store.JOB_STATUSES]
+    ids = [store_case("local", s, CASE) for s in store.JOB_STATUSES]
     for case_id, status in zip(ids, store.JOB_STATUSES):
-        store.set_job(case_id, status, "its own error" if status == "failed" else None)
+        store.set_job("local", case_id, status, "its own error" if status == "failed" else None)
     assert store.fail_unfinished("restarted") == 2
-    assert [(c["job_status"], c["job_error"]) for c in map(store.get_case, ids)] == [
+    assert [(c["job_status"], c["job_error"]) for c in (store.get_case("local", i) for i in ids)] == [
         ("failed", "restarted"), ("failed", "restarted"), ("done", None), ("failed", "its own error")]
 
 
 def test_cloud_run_storage_is_temporary_only_without_postgres(storage, monkeypatch):
-    monkeypatch.setenv("K_SERVICE", "claim-fighter")
-    health = TestClient(app).get("/api/health").json()
+    monkeypatch.setenv("K_SERVICE", "claim-fighter")            # Cloud Run always needs a sign-in
+    monkeypatch.setenv("SESSION_SECRET", "s" * 40)
+    admin = store.create_advisor("admin@example.com", "Admin", "", passwords.hash_password("correct horse battery"))
+    signed_in = {auth.COOKIE: auth.new_token(admin)}
+    health = TestClient(app, cookies=signed_in).get("/api/health").json()
     assert health["storage"] == storage and health["storage_temporary"] is (storage == "sqlite")
 
 
