@@ -10,7 +10,7 @@ import { showDate } from '../lib/labels'
 import { usePageTitle } from '../lib/usePageTitle'
 import { PageHeader } from '../components/ui/PageHeader'
 
-/** Read-only: the account, and how this server is set up (from /api/health). Settings are changed in .env or on Cloud Run. */
+/** The account, and how this server is set up (from /api/health). Settings are changed in .env or on Cloud Run. */
 export function SettingsPage() {
   usePageTitle('Settings')
   const health = useHealth()
@@ -21,7 +21,7 @@ export function SettingsPage() {
       <PageHeader
         id="settings-title"
         title="Settings"
-        description="Your account, and how this server is set up. Read-only here."
+        description="Your account, and how this server is set up."
       />
       <AccountSettings />
       {health.isPending && <Loading what="settings" />}

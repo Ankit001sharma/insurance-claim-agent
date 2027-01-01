@@ -107,10 +107,10 @@ and `SESSION_SECRET` in `.env` first: the app makes the first admin from them, g
 are already there, and refuses to start without them. There is no sign-up; add the other advisors yourself:
 ```
 python -m scripts.advisors add asha@example.com --name "Asha Rao" --firm "Rao Insurance"   # asks for a password
-python -m scripts.advisors list                     # also: disable EMAIL, reset-password EMAIL
+python -m scripts.advisors list      # also: edit EMAIL --name/--firm/--licence, disable, enable, reset-password
 ```
 An advisor sees only their own clients, cases, deadlines, drafts and reminders; an admin sees everyone's, and
-the list of accounts in Settings. Sign out is at the foot of the sidebar.
+the list of accounts in Settings, where each advisor can also change their own password. Sign out is at the foot of the sidebar.
 Every case belongs to one client and keeps a consent record: who ticked the sentence, when, and its exact words
 (`backend/core/consent.py`). Without it the API refuses papers and cases. After `npm run build` in `frontend/`, the API also
 serves the web app itself at http://localhost:8000.

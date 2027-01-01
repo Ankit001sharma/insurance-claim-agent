@@ -49,6 +49,7 @@ NO_CASE_DATA = {
     ("GET", "/api/consent"): "the consent sentence, the same for everyone",
     ("POST", "/api/clients"): "makes the caller's own client",
     ("GET", "/api/me"): "the caller's own account",
+    ("POST", "/api/me/password"): "the caller's own password (test_advisors.py)",
     ("GET", "/api/advisors"): "admins only (test_only_admins_list_advisors)",
     ("POST", "/api/cases"): "makes the caller's own case (test_a_new_case_is_the_callers)",
     ("POST", "/api/documents/read"): "reads the request's own file; stores nothing",
@@ -240,7 +241,8 @@ def test_a_live_stream_ends_when_its_advisor_is_disabled(two):
 # ---------- the store and the lifecycle check it themselves, so a route cannot forget ----------
 START_UP_ONLY = {"fail_unfinished", "give_unowned_cases_to"}
 ACCOUNTS = {"clean_email", "create_advisor", "first_admin", "create_first_admin", "get_advisor", "find_advisor",
-            "password_hash_of", "list_advisors", "disable_advisor", "set_password", "record_login"}
+            "password_hash_of", "list_advisors", "disable_advisor", "enable_advisor", "update_advisor", "change_password",
+            "set_password", "record_login"}
 
 
 def test_every_store_function_about_cases_asks_who_is_asking():

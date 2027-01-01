@@ -3,11 +3,14 @@ admin can also come from ADMIN_EMAIL and ADMIN_PASSWORD when the app starts).
 
     python -m scripts.advisors add asha@example.com --name "Asha Rao" --firm "Rao Insurance" [--licence X] [--admin]
     python -m scripts.advisors list
+    python -m scripts.advisors edit asha@example.com [--name "Asha Rao"] [--firm "Rao Insurance"] [--licence X]
     python -m scripts.advisors disable asha@example.com
+    python -m scripts.advisors enable asha@example.com
     python -m scripts.advisors reset-password asha@example.com
 
 Passwords are asked for (twice) and never shown, and cannot be given on the command line, where the shell's
-history would keep them. disable and reset-password sign the advisor out at once.
+history would keep them. disable and reset-password sign the advisor out at once. Advisors change their own
+password in the web app, under Settings; reset-password is for a forgotten one.
 It works on the app's database: data/app/, or Postgres when POSTGRES_URL is set. For the deployed app see
 docs/DEPLOY.md, "Advisor accounts".
 """
@@ -60,6 +63,29 @@ def _disable(args) -> None:
     print(f"Disabled {advisor['email']} and signed them out. Their cases are kept.")
 
 
+def _enable(args) -> None:
+    advisor = _find(args.email)
+    if advisor["active"]:
+        raise ValueError(f"{advisor['email']} is not disabled")
+    store.enable_advisor(advisor["id"])
+    print(f"Enabled {advisor['email']}. Their old password works again; if anyone else may know it, "
+          f"run: reset-password {advisor['email']}")
+
+
+def _edit(args) -> None:
+    advisor = _find(args.email)
+    given = {k: v.strip() for k, v in (("name", args.name), ("firm", args.firm), ("irdai_licence", args.licence))
+             if v is not None}
+    if not given:
+        raise ValueError("say what to change: --name, --firm or --licence")
+    for field in ("name", "firm"):
+        if given.get(field) == "":
+            raise ValueError(f"the {field} cannot be empty")
+    new = {k: given.get(k, advisor[k]) for k in ("name", "firm", "irdai_licence")}
+    store.update_advisor(advisor["id"], **new)
+    print(f"Changed {advisor['email']}: {new['name']}, {new['firm'] or 'no firm'}, licence: {new['irdai_licence'] or '-'}")
+
+
 def _reset_password(args) -> None:
     advisor = _find(args.email)
     store.set_password(advisor["id"], passwords.hash_password(_ask_password()))
@@ -79,7 +105,14 @@ def main(argv: list[str] | None = None) -> int:
     add.add_argument("--admin", action="store_true", help="an admin sees every case")
     add.set_defaults(do=_add)
     commands.add_parser("list", help="every account").set_defaults(do=_list)
-    for name, do, what in (("disable", _disable, "stop an account from signing in"),
+    edit = commands.add_parser("edit", help="correct an account's name, firm or licence")
+    edit.add_argument("email")
+    edit.add_argument("--name")
+    edit.add_argument("--firm")
+    edit.add_argument("--licence", help='IRDAI licence number ("" removes it)')
+    edit.set_defaults(do=_edit)
+    for name, do, what in (("enable", _enable, "let a disabled account sign in again"),
+                           ("disable", _disable, "stop an account from signing in"),
                            ("reset-password", _reset_password, "set a new password (asks for it)")):
         c = commands.add_parser(name, help=what)
         c.add_argument("email")

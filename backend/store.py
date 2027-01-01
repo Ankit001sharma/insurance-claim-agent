@@ -213,8 +213,31 @@ def disable_advisor(advisor_id: str) -> None:
         run("UPDATE advisors SET active = 0, session_version = session_version + 1 WHERE id = ?", (advisor_id,))
 
 
+def enable_advisor(advisor_id: str) -> None:
+    """They can sign in again, with the password they had. Sessions from before stay ended."""
+    with _open() as run:
+        run("UPDATE advisors SET active = 1 WHERE id = ?", (advisor_id,))
+
+
+def update_advisor(advisor_id: str, name: str, firm: str, irdai_licence: str | None) -> None:
+    """Correct an account's details. Consents already ticked keep the name as it was then."""
+    with _open() as run:
+        run("UPDATE advisors SET name = ?, firm = ?, irdai_licence = ? WHERE id = ?",
+            (name, firm, irdai_licence or None, advisor_id))
+
+
+def change_password(advisor_id: str, old_hash: str, new_hash: str) -> dict | None:
+    """The advisor's own change, which also ends their sessions. Returns the account, or None if it was disabled or
+    its password was reset since old_hash was read: that must not be undone."""
+    with _open(one_writer=True) as run:
+        if not run("UPDATE advisors SET password_hash = ?, session_version = session_version + 1 "
+                   "WHERE id = ? AND password_hash = ? AND active = 1", (new_hash, advisor_id, old_hash)).rowcount:
+            return None
+        return _advisor(run("SELECT * FROM advisors WHERE id = ?", (advisor_id,)).fetchone())
+
+
 def set_password(advisor_id: str, password_hash: str) -> None:
-    """A new password, which also ends the advisor's sessions."""
+    """A new password from an admin, which also ends the advisor's sessions."""
     with _open() as run:
         run("UPDATE advisors SET password_hash = ?, session_version = session_version + 1 WHERE id = ?",
             (password_hash, advisor_id))

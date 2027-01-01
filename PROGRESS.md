@@ -1022,7 +1022,18 @@ there is no shared password.
   3. Add each advisor with scripts/advisors.py (step 9), then do the two-account check there.
   4. Before real clients' papers: a paid model key (launch blocker D1). Until then, test papers only.
 - Not built, on purpose: payments, self sign-up, letterhead. Also missing: a command to enable a disabled account or
-  change an advisor's name or firm, and a way for advisors to change their own password.
+  change an advisor's name or firm, and a way for advisors to change their own password (all three: next section).
+
+## 31 Dec - Advisor accounts: change your password, enable, edit
+GitHub ran all four sessions green (b499050), on SQLite and Postgres.
+- Settings, Your account: "Change password" (POST /api/me/password). It asks for the current password, under the same
+  guessing limits as sign-in, so a browser left signed in cannot be used to guess it. Every other browser is signed
+  out; this one stays. If an admin resets or disables the account at the same moment, the admin's change wins.
+- scripts/advisors.py: `enable` (their old password works again, old sessions do not) and `edit` (--name, --firm,
+  --licence; shown at once, also for someone signed in). These stay on the command line: the list in Settings is
+  read-only. Consents already ticked keep the name as it was then.
+- An account's email cannot be changed. For a mistyped one: disable it and add the right one before it has cases.
+- 522 passed, 94 skipped (Postgres, which GitHub runs, and live API tests). Checked in Edge at 1280 and 390 px.
 
 ## Log
 - 14 Dec: first full run 79.2%. Fixes: required document citations, self-correction loop, stay hours by code.

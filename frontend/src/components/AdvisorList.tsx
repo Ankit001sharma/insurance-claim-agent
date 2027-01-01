@@ -36,7 +36,7 @@ export function AdvisorList() {
         </ul>
       )}
       <p className="mt-3 text-sm text-muted">
-        Accounts are added, disabled and given new passwords with <span className="font-mono">scripts/advisors.py</span>.
+        Accounts are added, corrected, disabled and enabled with <span className="font-mono">scripts/advisors.py</span>.
       </p>
     </Panel>
   )

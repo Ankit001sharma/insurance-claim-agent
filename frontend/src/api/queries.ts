@@ -2,7 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback } from 'react'
 import { api, leaveAfterSignOut } from './client'
-import type { Advisor, AdvisorRow, ApprovalRow, CaseDetail, CaseSummary, ClientDetail, ClientIn, ClientRow, ConsentSentence, Created, DeadlineRow, DocumentRead, DocumentsIn, DraftKind, EmailSent, EventIn, FoundFacts, Health, Lifecycle, LoginIn, NewCase, ProgressRow, ReminderSetup, ReplyReading, Rules, Source } from './types'
+import type { Advisor, AdvisorRow, ApprovalRow, CaseDetail, CaseSummary, ClientDetail, ClientIn, ClientRow, ConsentSentence, Created, DeadlineRow, DocumentRead, DocumentsIn, DraftKind, EmailSent, EventIn, FoundFacts, Health, Lifecycle, LoginIn, NewCase, PasswordChange, ProgressRow, ReminderSetup, ReplyReading, Rules, Source } from './types'
 
 export const keys = {
   cases: ['cases'] as const,
@@ -219,6 +219,11 @@ export function useSignIn() {
     mutationFn: (account: LoginIn) => api<null>('/api/login', { method: 'POST', json: account }),
     onSuccess: () => queryClient.clear(),
   })
+}
+
+/** Change your own password. This browser stays signed in; every other one is signed out. */
+export function useChangePassword() {
+  return useMutation({ mutationFn: (body: PasswordChange) => api<null>('/api/me/password', { method: 'POST', json: body }) })
 }
 
 /** Ends the session and leaves for the sign-in page (a full page load, which drops the cache). */

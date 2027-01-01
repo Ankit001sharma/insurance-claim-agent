@@ -609,6 +609,11 @@ class LoginIn(BaseModel):
     password: str = Field(max_length=200)
 
 
+class PasswordChange(BaseModel):
+    current: str = Field(max_length=200)
+    new: str = Field(max_length=200, description="At least 12 characters")
+
+
 class Advisor(BaseModel):
     """The signed-in advisor. With sign-in off (local development) it is the built-in "local" advisor."""
     id: str

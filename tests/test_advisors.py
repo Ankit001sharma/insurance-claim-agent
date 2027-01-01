@@ -165,6 +165,81 @@ def test_a_password_reset_ends_old_sessions(accounts):
     assert laptop.get("/api/cases").status_code == 200
 
 
+# ---------- changing your own password ----------
+NEW = "a brand new password"
+
+
+def _change(browser, current=PASSWORD, new=NEW):
+    return browser.post("/api/me/password", json={"current": current, "new": new})
+
+
+def test_changing_your_password_keeps_this_browser_and_ends_the_others(accounts):
+    _add()
+    _add("ravi@example.com")
+    laptop, phone, colleague = _browser(), _browser(), _browser()
+    for browser, email in ((laptop, "asha@example.com"), (phone, "asha@example.com"), (colleague, "ravi@example.com")):
+        _sign_in(browser, email)
+    r = _change(laptop)
+    assert r.status_code == 204 and "HttpOnly" in r.headers["set-cookie"] and "Secure" in r.headers["set-cookie"]
+    assert laptop.get("/api/me").status_code == 200 and phone.get("/api/me").status_code == 401
+    assert colleague.get("/api/me").status_code == 200
+    assert _sign_in(_browser()).status_code == 401 and _sign_in(_browser(), password=NEW).status_code == 204
+    assert _sign_in(_browser(), "ravi@example.com").status_code == 204          # only the caller's own password
+
+
+@pytest.mark.parametrize(("current", "new", "status", "says"), [
+    ("wrong", NEW, 403, "not right"), ("", NEW, 403, "not right"), (PASSWORD, "too short", 422, "at least 12"),
+    (PASSWORD, PASSWORD, 422, "same as"), (PASSWORD, "x" * 201, 422, "")])
+def test_a_refused_change_changes_nothing(accounts, current, new, status, says):
+    _add()
+    browser, other = _browser(), _browser()
+    _sign_in(browser)
+    _sign_in(other)
+    r = _change(browser, current, new)
+    assert r.status_code == status and says in r.text and "set-cookie" not in r.headers
+    assert browser.get("/api/me").status_code == other.get("/api/me").status_code == 200
+    assert _sign_in(_browser()).status_code == 204
+
+
+def test_changing_a_password_needs_an_account(accounts, monkeypatch):
+    _add()
+    assert _change(_browser()).status_code == 401
+    monkeypatch.setenv("ALLOW_NO_PASSWORD", "1")
+    assert _change(_browser()).status_code == 409
+
+
+def test_a_signed_in_browser_cannot_be_used_to_guess_the_password(on_cloud_run):
+    _add()
+    browser = _browser()
+    _sign_in(browser)
+    codes = [_change(browser, f"guess number {n}").status_code for n in range(signin.MAX_FAILS_PER_CLIENT + 1)]
+    assert codes == [403] * signin.MAX_FAILS_PER_CLIENT + [429]
+    assert _change(browser).status_code == 429                                  # even the right one, while locked
+    assert _sign_in(_browser(), password=NEW).status_code == 429
+
+
+@pytest.mark.parametrize("meanwhile", ["reset", "disable"])
+def test_an_admins_reset_wins_over_a_change_made_at_the_same_moment(accounts, monkeypatch, meanwhile):
+    asha = _add()
+    browser = _browser()
+    _sign_in(browser)
+    reset, real = passwords.hash_password("the admin's reset one"), passwords.verify
+
+    def verify_then_admin_acts(password, stored):
+        right = real(password, stored)
+        if meanwhile == "reset":
+            store.set_password(asha["id"], reset)
+        else:
+            store.disable_advisor(asha["id"])
+        return right
+    with monkeypatch.context() as m:
+        m.setattr(passwords, "verify", verify_then_admin_acts)
+        assert _change(browser).status_code == 409
+    assert browser.get("/api/me").status_code == 401 and _sign_in(_browser(), password=NEW).status_code == 401
+    expected = 204 if meanwhile == "reset" else 401
+    assert _sign_in(_browser(), password="the admin's reset one").status_code == expected
+
+
 # ---------- guessing (the per-client and overall limits: tests/test_auth.py) ----------
 
 @pytest.mark.parametrize("email", ["asha@example.com", "nobody@example.com"])
@@ -368,6 +443,37 @@ def test_cli_disable_and_reset(run_cli):
     assert run_cli(["disable", "asha@example.com"])[0] == 0
     assert browser.get("/api/me").status_code == 401
     assert "disabled" in run_cli(["list"])[1]
+
+
+def test_cli_enables_a_disabled_account_but_not_its_old_sessions(run_cli):
+    asha = _add()
+    browser = _browser()
+    _sign_in(browser)
+    assert "not disabled" in run_cli(["enable", "asha@example.com"])[1]
+    run_cli(["disable", "asha@example.com"])
+    code, printed = run_cli(["enable", " Asha@example.com"])
+    assert code == 0 and "reset-password asha@example.com" in printed
+    assert store.get_advisor(asha["id"])["active"] is True
+    assert browser.get("/api/me").status_code == 401                            # signed out stays signed out
+    assert _sign_in(browser).status_code == 204
+    assert run_cli(["enable", "nobody@example.com"])[0] == 1
+
+
+def test_cli_corrects_name_firm_and_licence(run_cli):
+    asha = _add(irdai_licence="POSP-1")
+    browser = _browser()
+    _sign_in(browser)
+    code, printed = run_cli(["edit", "asha@example.com", "--name", " Asha R. Rao ", "--licence", "POSP-2"])
+    assert code == 0 and "Asha R. Rao, Rao Insurance, licence: POSP-2" in printed
+    me = browser.get("/api/me").json()                                          # still signed in, new name at once
+    assert (me["name"], me["firm"], me["irdai_licence"]) == ("Asha R. Rao", "Rao Insurance", "POSP-2")
+    assert run_cli(["edit", "asha@example.com", "--firm", "Rao and Co", "--licence", ""])[0] == 0
+    now = store.get_advisor(asha["id"])
+    assert (now["name"], now["firm"], now["irdai_licence"]) == ("Asha R. Rao", "Rao and Co", None)
+    for args, why in (([], "say what to change"), (["--name", "  "], "cannot be empty"), (["--firm", ""], "cannot be empty")):
+        code, printed = run_cli(["edit", "asha@example.com", *args])
+        assert code == 1 and why in printed
+    assert store.get_advisor(asha["id"]) == now
 
 
 def test_cli_says_which_database_it_changes(run_cli, accounts):

@@ -316,11 +316,14 @@ setting) and try again. Then:
 ```powershell
 python -m scripts.advisors add asha@example.com --name "Asha Rao" --firm "Rao Insurance" --licence "POSP-123"
 python -m scripts.advisors reset-password asha@example.com     # signs them out everywhere
+python -m scripts.advisors edit asha@example.com --firm "Rao and Co"   # also --name, --licence
 python -m scripts.advisors disable asha@example.com            # signs them out; their cases are kept
+python -m scripts.advisors enable asha@example.com             # they can sign in again, with their old password
 Remove-Item Env:POSTGRES_URL                                   # when done; then Ctrl+C in the first window
 ```
 
-Passwords are asked for, never typed on the command line. Give each advisor theirs in person or by phone.
+Passwords are asked for, never typed on the command line. Give each advisor theirs in person or by phone,
+and ask them to change it in the web app (Settings, Change password). `reset-password` is for a forgotten one.
 `--admin` makes another admin. The last active admin cannot be disabled. An admin sees the list of accounts, with
 who is disabled and when each last signed in, in the web app under Settings.
 
