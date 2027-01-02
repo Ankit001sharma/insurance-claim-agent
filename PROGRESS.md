@@ -1035,6 +1035,48 @@ GitHub ran all four sessions green (b499050), on SQLite and Postgres.
 - An account's email cannot be changed. For a mistyped one: disable it and add the right one before it has cases.
 - 522 passed, 94 skipped (Postgres, which GitHub runs, and live API tests). Checked in Edge at 1280 and 390 px.
 
+## 1 Jan - Dev eval after the audit: 83.3% decisions, nothing got worse
+Full team, 24 dev cases, Flash-Lite only, no fallbacks, 0 errors. Report: evals/runs/20270101-105849-dev-team.json.
+
+| | 17 Dec team | 1 Jan team |
+|---|---|---|
+| Decisions right | 19/24 (79.2%) | 20/24 (83.3%) |
+| Should contest, right | 7/10 | 7/10 |
+| Should accept, right | 12/14 | 13/14 |
+| Partial wins recognised | 0/4 | 0/4 |
+| Grounds recall / precision | 0.55 / 0.50 | 0.55 / 0.55 |
+| Rules recall | 0.58 | 0.60 |
+
+- Answers the open question from the audit: the added prompt sentence, the masking and the new circular in the
+  index did not make decisions worse. HNR-016 is now right; one case is within the normal run-to-run change, so
+  this is not a proven improvement. The team still only equals the single agent (20/24 on 15 Dec).
+- Still wrong: HNR-014, 018 and 019 (valid complaints it said to drop) and HNR-020 (a complaint it said to contest).
+  None of the four carried an unresolved problem, so the user would have seen no warning; HNR-014 said "high" confidence.
+- HNR-019: the advocate argued the doctor's advice and the emergency symptoms, but the judge's summary does not
+  answer either, and the verifier did not flag it. HNR-018: the judge relied on the insurer's "no medicine bills"
+  although the record says "treated by orthopaedic surgeon".
+- Two bad citations or grounds, both reported as unresolved problems: HNR-015 (a rule quote not found in the policy
+  text) and HNR-005 (two empty ground names). Both decisions were right.
+- Next: a code check that sends the decision back when it says "accept" without answering recorded doctor's advice
+  or an emergency (built the same day, next section).
+
+## 1 Jan - Warning: an "accept" that does not answer the doctor's advice
+- If the decision is "accept" and the case records that a doctor advised admission, or that it was an emergency, but
+  the answer does not mention it, the user now sees a warning under "Problems the team could not fix":
+  `unanswered_records` in backend/agents/single_agent.py, added to the finished answer in backend/graph/team.py.
+- The judge is never sent back for it. That was tried first and made things worse (judge and verifier only, real
+  Flash-Lite, 3 cases on the saved 1 Jan research, $0.02; report
+  20270101-120514-dev-judge-gemini-flash-lite-latest.json):
+  - HNR-022: right before, wrong then. The judge said "accept", was sent back for this alone, and changed to
+    "contest" instead of giving a reason.
+  - HNR-019: still wrong. The judge dealt with the doctor's advice without being asked and still said "accept".
+  - HNR-016: still right.
+- Kept from that version: the ground "no doctor advised admission" is rejected (and does go back to the judge) when
+  the case records that one did. It caught exactly this in HNR-016.
+- Limits: only the facts count, so an emergency that only the policyholder claims gives no warning. It works on
+  words: it sees that the advice is mentioned, not whether the reason is good. HNR-019 is not fixed.
+- No prompt changed. 545 passed, 94 skipped. The warning-only version has not been run with the real model.
+
 ## Log
 - 14 Dec: first full run 79.2%. Fixes: required document citations, self-correction loop, stay hours by code.
 - 11 Dec: repo created (github.com/Ankit001sharma/insurance-claim-agent). Source files renamed. Day 6 done.

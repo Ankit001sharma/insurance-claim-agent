@@ -222,13 +222,16 @@ def _answer(cf: dict) -> dict:
     """The final case file -> the single agent's answer shape plus the team's log."""
     answer = dict(cf.get("assessment") or {"decision": None, "grounds": [], "rules": []})
     medical = cf.get("medical_findings") or {}
+    problems = list(cf.get("problems") or [])
+    if not any("Doctor advised admission: yes" in p for p in problems):    # the verifier may already say it
+        problems += single_agent.unanswered_records(answer, (cf.get("case_input") or {}).get("facts") or {})
     answer.update(cost_usd=round(cf.get("cost_usd", 0.0), 5), team_log=cf.get("log", []),
                   verification=cf.get("verification"), judge_rounds=cf.get("decide_rounds"),
                   evidence={"medical": {k: medical.get(k) for k in ("findings", "missing")},
                             "policy": (cf.get("policy_findings") or {}).get("passages", [])},
                   debate={"patient": cf.get("patient_case"), "insurer": cf.get("insurer_case"),
                           "rebuttals": cf.get("rebuttals")},
-                  unresolved_problems=cf.get("problems") or [])
+                  unresolved_problems=problems)
     return answer
 
 

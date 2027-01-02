@@ -4,6 +4,7 @@ It chooses its own searches (tool calls) and stops when it submits. Every ground
 citation that is checked against the source before the answer is returned.
 """
 import json
+import re
 from pathlib import Path
 
 from backend.core.llm import CostTracker, chat
@@ -102,6 +103,43 @@ def render_case(case_input: dict) -> str:
     return "\n".join(lines)
 
 
+# Words that show an answer talks about a recorded fact, and words that deny it. Read one sentence at a time.
+_WHO = r"(?:doctor|physician|surgeon|practitioner|specialist|consultant|medical)"
+_ADVICE = r"(?:(?:advi[sc]e|recommend|instruct)\w*|order(?:s|ed)\b)"
+_NONE = r"\b(?:no|without|lack of|absence of)\s+(?:(?:a|an|any|the|recorded|qualified|treating)\s+)*"
+DOCTOR_ADVICE = re.compile(rf"\b{_ADVICE}.*\b(?:{_WHO}|admi)|\b(?:{_WHO}|admi).*\b{_ADVICE}", re.IGNORECASE)
+NO_DOCTOR_ADVICE = re.compile(rf"{_NONE}{_WHO}(?:['\u2019]s)?\s+(?:had\s+|has\s+|ever\s+)*{_ADVICE}|\bnot\s+advised\b", re.IGNORECASE)
+EMERGENCY = re.compile(r"\bemergenc(?:y|ies)\b", re.IGNORECASE)
+NO_EMERGENCY = re.compile(rf"(?:{_NONE}|\bnot\s+(?:(?:a|an|any)\s+)?|\bnon[- ]?)(?:medical\s+)?emergenc", re.IGNORECASE)
+
+
+def _says(text: str, fact: re.Pattern, denial: re.Pattern) -> bool:
+    return any(fact.search(s) and not denial.search(s) for s in re.split(r"(?<=[.;!?])\s+|\n", text))
+
+
+def unanswered_records(answer: dict, facts: dict) -> list[str]:
+    """Warnings for the user when an "accept" does not deal with a recorded doctor's advice or emergency.
+    Never send these to the judge: when asked to explain, it dropped a right decision instead (1 Jan, HNR-022).
+    Only the facts count: what a party argues is not a record. This sees that the answer mentions the fact,
+    not whether the reason is a good one."""
+    if answer.get("decision") != "accept":
+        return []
+    grounds = answer.get("grounds", [])
+    names = {g.get("ground") for g in grounds}
+    said = "\n".join(str(t or "") for t in (answer.get("summary"), *(g.get("explanation") for g in grounds)))
+    recorded = "\n".join(str(facts.get(k) or "") for k in ("diagnosis", "treatment_given"))
+    missing = []
+    if (facts.get("doctor_advised_admission") is True and "doctor_advised_admission" not in names
+            and not _says(said, DOCTOR_ADVICE, NO_DOCTOR_ADVICE)):
+        missing.append("a doctor advised admission")
+    if (_says(recorded, EMERGENCY, NO_EMERGENCY) and "emergency_admission" not in names
+            and not _says(said, EMERGENCY, NO_EMERGENCY)):
+        missing.append("this was an emergency")
+    return [f"The case records that {fact}, but the decision to accept the rejection does not answer this. "
+            "Check this point before dropping the claim."
+            for fact in missing]
+
+
 def validate(answer: dict, case_input: dict) -> list[str]:
     """Problems that code can detect. The agent is asked to fix them before the answer is accepted."""
     problems = []
@@ -137,6 +175,9 @@ def validate(answer: dict, case_input: dict) -> list[str]:
     stay = stay_facts(f.get("admission"), f.get("discharge"), f.get("hours_in_hospital"))
     if "stay_met_24_hours" in names and stay["met_24h"] is not True:
         problems.append(f"'stay_met_24_hours' is not supported: {stay['text']}.")
+    if "no_doctor_advice_for_admission" in names and f.get("doctor_advised_admission") is True:
+        problems.append("'no_doctor_advice_for_admission' is not supported: the case records that a doctor "
+                        "advised admission.")
     return problems
 
 
@@ -217,7 +258,9 @@ def run(case_input: dict, chat_fn=chat, search_fn=search, tier: str = "fast",
                 trace.append({"step": step, "tool": name, "unresolved_problems": problems})
                 return {"decision": args.get("decision"), "summary": args.get("summary", ""),
                         "confidence": args.get("confidence"), "grounds": grounds,
-                        "rules": rules, "resubmits": resubmits, "unresolved_problems": problems,
+                        "rules": rules, "resubmits": resubmits,
+                        "unresolved_problems": problems + unanswered_records(
+                            {**answer, "summary": args.get("summary")}, case_input.get("facts", {})),
                         "trace": trace, "cost_usd": round(tracker.spent_usd, 5), "steps": step + 1,
                         "models": sorted(set(tracker.models))}
             if name == "search_policy_and_rules":
